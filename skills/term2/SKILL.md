@@ -1,6 +1,6 @@
 ---
 name: term2
-description: Run, configure, and orchestrate term2 instances for interactive coding sessions or non-interactive CLI tasks. Use when launching term2 in terminal multiplexers (herdr, tmux), running non-interactive batch tasks via term2, configuring providers (OpenRouter, Codex, OpenAI), or querying term2 CLI flags and settings.
+description: Run, configure, and orchestrate term2 instances for interactive coding sessions or non-interactive CLI tasks. Use when launching term2 in hc (herdr-core) terminals or multiplexers (herdr, tmux), running non-interactive batch tasks via term2, configuring providers (OpenRouter, Codex, OpenAI), or querying term2 CLI flags and settings.
 compatibility: Requires term2 binary on PATH or node dist/cli.js in repository root.
 ---
 
@@ -37,7 +37,7 @@ term2 --lite "summarize this repository"
 Running `term2` with **no prompt** launches the interactive full-screen Ink TUI.
 
 > [!CAUTION]
-> Never run bare `term2` directly inside an agent tool-execution subshell. It will block waiting for interactive TTY input. Always launch interactive sessions inside a multiplexer pane (e.g. `herdr`).
+> Never run bare `term2` directly inside an agent tool-execution subshell. It will block waiting for interactive TTY input. Always launch interactive sessions inside an hc terminal or a multiplexer pane.
 
 ```bash
 # Interactive launch with specific model and provider
@@ -120,24 +120,38 @@ term2 --help
 
 ---
 
-## Herdr Multiplexer Integration
+## Running term2 in hc (herdr-core)
 
-To provision interactive `term2` tabs in `herdr` without interrupting the user:
+Start interactive term2 workers in hc terminals with the supervise-panes helper,
+which handles the traps below and returns the terminal's address:
 
 ```bash
-# 1. Resolve active workspace
-ws_id=$(herdr api snapshot | jq -r '.result.snapshot.focused_workspace_id')
-
-# 2. Create tab non-disruptively
-tab_json=$(herdr tab create --workspace "$ws_id" --label "term2-luna" --cwd "$PWD" --no-focus)
-pane_id=$(printf '%s' "$tab_json" | jq -r '.result.root_pane.pane_id')
-
-# 3. Launch term2 in the pane
-herdr pane run "$pane_id" "term2 -p codex -m gpt-5.6-luna"
-
-# 4. Verify TUI readiness (use visible source for alternate-screen apps)
-herdr pane read "$pane_id" --source visible
+python3 <supervise-panes>/scripts/hc_term2.py --name luna1 --cwd "$PWD" \
+  --provider codex --model gpt-6-luna --effort medium --brief /abs/brief.md
 ```
+
+What it works around, if you launch by hand:
+
+- **No prompt on the command line**: that runs term2 headless (see Gotchas).
+  Launch the TUI, `hc wait <t>` until idle, then `hc send <t> "<message>"`.
+- **Daemon launch environment**: the term2 daemon refuses clients whose
+  `PATH`, `TERM` and similar variables differ from its own (`handshake failed
+  (forbidden): ... different launch environment`). The hc core's environment
+  differs from the user's shell, so launch through the login shell
+  (`hc run --bg --name t -- "$SHELL" -lic 'exec term2 ...'`) or add `--in-process`.
+- **Absolute paths**: the hc core's `PATH` may not contain `term2` at all.
+- **Stray composer character**: under hc's headless emulator a terminal probe
+  reply can leave `\` in the composer at startup. Send `hc keys <t> ctrl+u`
+  before the first message.
+
+hc reports term2's status (`hc get <t>` → `status: {app: term2, state: idle}`),
+so `hc wait <t>` and `hc wait --children any` follow its turns. Read the screen
+with `hc read <t>`.
+
+Older herdr panes: herdr may not classify term2 panes (`agent_not_found`), so
+its `agent prompt`, `agent get` and the herdr skill's `start_term2.py` fail.
+Use `herdr pane read` and `herdr pane send-text` + `send-keys Enter`, or start
+new workers in hc.
 
 ---
 
@@ -160,7 +174,7 @@ CLI flags (`-p`, `-m`, `-r`, `-l`) override persisted settings for that invocati
 
   **Verify, do not assume:** grep the run's tee'd stdout for a distinctive phrase from your message. Present in `herdr pane read` but absent from the tee log = terminal echo only. Headless runs persist conversation logs (including `--lite` runs); use `term2 --resume ls` from the same project directory to find their IDs. A transcript or a later resumed turn does not prove a mid-flight message was delivered.
 
-  **Default to interactive when running under a terminal multiplexer.** Launch the TUI (`term2 -m <model> -p <provider> -r high`). Use `herdr agent prompt` when supported; lifecycle tracking does not imply prompt integration. For `agent_not_ready`, follow the [Herdr verified-idle initial-input fallback](../herdr/SKILL.md#initial-input-fallback-for-an-unintegrated-tui), including pending-draft recovery and worker acknowledgement. Reserve positional prompts for contexts with no tty, such as a shell tool or pipeline.
+  **Default to interactive when running under a terminal multiplexer.** Launch the TUI (`term2 -m <model> -p <provider> -r high`). In hc, send the first message after `hc wait` reports idle (see [Running term2 in hc](#running-term2-in-hc-herdr-core)). In herdr, use `herdr agent prompt` when supported, else the [Herdr verified-idle initial-input fallback](../herdr/SKILL.md#initial-input-fallback-for-an-unintegrated-tui). Reserve positional prompts for contexts with no tty, such as a shell tool or pipeline.
 - **Tool execution requires `--auto-approve`**: In non-interactive mode, tool calls are refused by default unless `--auto-approve` is passed.
 - **Lite mode is a profile choice, not disposable storage**: `--lite` selects minimal context; it does not disable headless conversation persistence or erase history restored by `--resume`.
 - **SSH requires a directory for full sessions**: Pass `--remote-dir` with `--ssh` unless using a lite session; use `--ssh-port` for non-default SSH ports.

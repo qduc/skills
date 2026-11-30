@@ -26,7 +26,9 @@ The scripts expect these formats:
 - Command and message strings in the config use Python `str.format` (`{tip}`,
   `{sha}`, `{job}`), so write a literal brace as `{{` or `}}`.
 
-Start the loop from the task directory:
+Start lane workers as hc terminals with `--outlive-parent`, so they survive the
+coordinator session (see [External agents](external-agents.md)). Start the loop
+from the task directory:
 `setsid nohup python3 <skill-dir>/scripts/supervise.py --config config.json >/dev/null 2>&1 &`.
 `--once` runs a single live cycle (it sends and assigns) but never ships or
 measures; `--dry-run` sends nothing.
@@ -57,18 +59,23 @@ It writes one line per event to `<dir>/supervise.log`, with a fixed first word
 - **One instance only.** The loop holds a flock on `<dir>/supervise.lock` for its
   lifetime; stop it with `--stop`, which checks the lock before trusting the pid. Don't use `pkill -f`: the pattern matches the
   shell that runs it.
-- **One lanes file** (`lane name -> pane id`), re-read every cycle and also read by
+- **One lanes file** (`lane name -> hc terminal`, an address like `t7` or a
+  name), re-read every cycle and also read by
   assign. Opening or closing a lane is one edit, with no restart.
 - **Builders post "ready" in the inbox** as a `### <lane>: <job> ready` line. The
   loop forwards those to the integrator, skipping "not ready", claims, retractions,
   "integrated", and the integrator's own posts. A file-drop ready queue was tried
   and builders didn't use it.
+- **`--dry-run` loops too.** Combine it with `--once` for a single read-only
+  pass, or use `--status`.
 - **Dispatch through the inbox.** The coordinator writes
   `### <coordinator>: next for <lane>: <job>`. The loop runs assign, which refuses
   a second job for a lane and checks that the turn actually started.
-- **Never type into a bare shell.** A message is sent only when herdr lists the
-  pane as an agent or its footer matches the busy or idle pattern; otherwise the
-  log says NOTSENT. Inbox text sent to a shell would run as a command.
+- **Never type into a bare shell.** A message is sent only when hc reports an
+  agent status for the terminal or its footer matches the busy or idle pattern;
+  otherwise the log says NOTSENT. Inbox text sent to a shell would run as a command.
+  Sends go through `hc send` and are never blindly repeated: an unconfirmed send
+  may still have arrived.
 - **Don't ship on start.** The first ship waits one full `min_gap` after the loop
   starts, so restarting the loop doesn't ship.
 - **Idle nudge with limits.** A lane idle for 10 minutes, with no test or build
@@ -92,10 +99,11 @@ It writes one line per event to `<dir>/supervise.log`, with a fixed first word
 - **Prove it's alive.** A HEARTBEAT line every 30 minutes; any error is logged as
   ERROR, and an uncaught one is logged before the loop exits.
 
-Footer parsing (busy, idle, context, quota) uses regexes in the config, with
-term2 and Claude Code defaults. When herdr reports a lane's lifecycle status, the
-loop uses that instead of the footer. A NOHOOK line means herdr can't see the lane;
-the herdr skill covers the term2 cause.
+Footer parsing (context, quota, and busy/idle as a fallback) uses regexes in the
+config, with term2 and Claude Code defaults. When hc reports a lane's agent
+status, the loop uses that for busy/idle instead of the footer. A NOHOOK line
+means hc reports no status for that terminal, usually a harness hc doesn't
+recognize; the footer is used instead.
 
 ## The coordinator's side
 

@@ -12,7 +12,7 @@ description: >
 ## Choose the CLI: `hc` is not `herdr`
 
 On this installation, `hc` is a symlink to `herdr-core`, not an alias for
-`herdr`. Checked against `hc 0.1.17` and `herdr 0.9.5`; use installed help
+`herdr`. Checked against `hc 0.1.21` and `herdr 0.9.5`; use installed help
 for current syntax:
 
 ```bash
@@ -35,6 +35,12 @@ hc read --help
 Do not translate pane IDs into terminal addresses or pass `hc` to the
 Herdr worker helper (`--herdr` / `COORDINATOR_HERDR`): its API is different.
 The workspace/tab/pane instructions and helpers below apply to **`herdr` only**.
+
+**Supervising agent workers: prefer hc.** It reports Term2, Claude Code and
+agy status (checked 2026-12-01), so `hc wait` follows their turns; Herdr may not classify Term2
+panes at all (`agent_not_found`). For worker launch, reports, and steering, use
+the supervise-panes skill's `references/external-agents.md`. For Term2 workers,
+use its `scripts/hc_term2.py`.
 
 ### Desktop app tabs are a separate operation
 

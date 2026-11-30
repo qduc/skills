@@ -164,7 +164,7 @@ unchanged. An optional second argument sets the positive check window in seconds
 (up to 60; default 60). A third positive integer sets the fallback interval
 (default 300 seconds). If no report arrives, the script emits `fallback_check_in`
 and exits within that interval plus one check window. On this event, inspect
-recorded workers with the Herdr helper's `observe`, resolve blockers, and re-arm
+recorded workers (`hc get <name>`, or the Herdr helper's `observe` for Herdr-bound tasks), resolve blockers, and re-arm
 the watcher. Quiet workers cannot leave an otherwise healthy watcher waiting
 forever. A fallback is a coordinator inspection event, not a request for routine
 user-facing status updates.

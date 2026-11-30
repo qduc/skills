@@ -78,6 +78,10 @@ run. Prefer the lower-level commands for work that spans sessions.
 
 ## Recover interrupted operations
 
+This section covers tasks bound to the delegate lifecycle's Herdr adapter. hc
+workers have no launch receipt: their name is the durable handle, `hc get
+<name>` shows whether they exist, and `hc_term2.py` refuses a duplicate name.
+
 Launch intent is saved before invoking Herdr. The helper writes an operation
 receipt under `operations/<run-id>/` beside lifecycle state, saving tab/pane IDs
 as soon as they arrive. Resume with `recover-worker --state <path> --worker <name>

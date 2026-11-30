@@ -5,9 +5,11 @@ usage: assign.py [--config PATH] [--dry-run] <job> <lane>
 
 The job comes from <queue>/todo/<job>.md, or from <queue>/doing/ when its
 "lane:" line is empty or "any". The lane must be in the lanes file
-(lane name -> herdr pane id); the pane's short id is accepted as an alias.
+(lane name -> hc terminal: an address like t7, a name, or machine/t7); the
+terminal's last path segment is accepted as an alias.
 The script moves the job to doing/, writes "lane: <lane>", sends the lane the
-assign_message, and confirms the turn started (one resend). Exit 0 delivered,
+assign_message with `hc send`, and confirms the turn started. It never resends
+blindly: an unconfirmed send may still have arrived. Exit 0 delivered,
 1 refused or bad input, 2 sent but delivery unconfirmed.
 
 Config is the same JSON file supervise.py reads (--config or $SUPERVISE_CONFIG).
@@ -19,7 +21,7 @@ import argparse, json, os, re, subprocess, sys, time
 DEFAULTS = {
     "queue": "queue",
     "lanes_file": "lanes.json",
-    # footer patterns: term2 first, then Claude Code
+    # footer patterns, used only for agents hc reports no status for: term2 first, then Claude Code
     "busy_re": r"Enter steer|esc to interrupt",
     "idle_re": r"/ commands|\? for shortcuts",
     "assign_message": ("Your job is {queue}/doing/{job}.md. Read it and post a claim in the inbox. "
@@ -52,13 +54,23 @@ def run(*cmd, timeout=60, cwd=None):
 
 
 def lanes(cfg):
-    """lane name -> pane id. Re-read on every call so edits apply without a restart."""
+    """lane name -> hc terminal. Re-read on every call so edits apply without a restart."""
     with open(cfg["lanes_file"]) as f:
         return json.load(f)
 
 
-def aliases(lane, pane):
-    return {lane, pane.split(":")[-1]}
+def aliases(lane, term):
+    return {lane, term.split("/")[-1]}
+
+
+def hc_json(*args, timeout=30):
+    rc, out = run("hc", *args, "--json", timeout=timeout)
+    if rc != 0:
+        return None
+    try:
+        return json.loads(out)
+    except ValueError:
+        return None
 
 
 def field(path, name):
@@ -80,44 +92,70 @@ def owned(cfg, lane, pane):
                   if f.endswith(".md") and field(os.path.join(d, f), "lane") in aliases(lane, pane))
 
 
-def visible(pane, n=8):
-    rc, out = run("herdr", "pane", "read", pane, "--source", "visible", "--lines", str(n))
-    return out if rc == 0 else None
+def visible(term, n=8):
+    """Last n lines of the terminal's visible screen, or None when hc can't find it."""
+    rc, out = run("hc", "read", term, "--lines", "0")
+    if rc != 0:
+        return None
+    return "\n".join([l for l in out.splitlines() if l.strip()][-n:])
+
+
+def _state(status):
+    # `hc ls` reports status as a string; `hc get` as {"app": ..., "state": ...}.
+    return status.get("state") if isinstance(status, dict) else status
 
 
 def agent_status():
-    """pane -> herdr lifecycle status. A pane missing here has no status integration."""
-    rc, out = run("herdr", "agent", "list")
-    try:
-        return {a["pane_id"]: a.get("agent_status") for a in json.loads(out)["result"]["agents"]}
-    except (ValueError, KeyError, TypeError):
-        return {}
+    """terminal (address and name) -> hc agent status. A live terminal missing here has no status."""
+    data = hc_json("ls") or {}
+    out = {}
+    for t in data.get("terminals", []):
+        st = _state(t.get("status"))
+        if st:
+            for key in (t.get("address"), t.get("name")):
+                if key:
+                    out[key] = st
+    return out
 
 
-def agent_at(cfg, pane):
-    """True when an agent, not a bare shell, owns the pane: herdr lists it or its footer matches."""
-    if pane in agent_status():
+def terminal(term):
+    """`hc get` for one terminal, or None."""
+    return hc_json("get", term)
+
+
+def turn_of(term):
+    t = terminal(term) or {}
+    return t.get("turn"), _state(t.get("status"))
+
+
+def agent_at(cfg, term):
+    """True when an agent, not a bare shell, owns the terminal: hc reports a status or its footer matches."""
+    if term in agent_status():
         return True
-    screen = visible(pane) or ""
+    screen = visible(term) or ""
     return bool(re.search(cfg["idle_re"], screen) or re.search(cfg["busy_re"], screen))
 
 
-def deliver(cfg, pane, msg, dry=False):
-    """Type msg into the pane, press Enter, and wait for the busy footer. One resend.
-    Sends nothing unless an agent owns the pane: in a bare shell the text would run as a command."""
+def deliver(cfg, term, msg, dry=False):
+    """Send msg with `hc send` (it waits out a person's unfinished draft) and confirm the turn
+    started. Sends nothing unless an agent owns the terminal: in a bare shell the text would
+    run as a command. No blind resend: an unconfirmed send may still have arrived."""
     if dry:
         return "dry-run"
-    if not agent_at(cfg, pane):
-        return "NOTSENT: no agent at pane"
-    for attempt in (1, 2):
-        run("herdr", "pane", "send-text", pane, msg)
-        time.sleep(0.8)
-        run("herdr", "pane", "send-keys", pane, "enter")
-        for _ in range(10):
-            time.sleep(1)
-            if re.search(cfg["busy_re"], visible(pane) or ""):
-                return f"delivered try {attempt}"
-    return "admission UNCONFIRMED"
+    if not agent_at(cfg, term):
+        return "NOTSENT: no agent at terminal"
+    before, _ = turn_of(term)
+    rc, out = run("hc", "send", term, msg, timeout=90)
+    if rc != 0:
+        return "NOTSENT: " + out.strip()[:200]
+    for _ in range(15):
+        turn, state = turn_of(term)
+        if state == "working" or (turn is not None and before is not None and turn > before):
+            return "delivered"
+        if state is None and re.search(cfg["busy_re"], visible(term) or ""):
+            return "delivered (footer)"
+        time.sleep(1)
+    return "admission UNCONFIRMED: read the terminal before resending"
 
 
 def set_lane(path, lane):
@@ -136,10 +174,10 @@ def set_lane(path, lane):
 def assign(cfg, job, lane, dry=False):
     """Returns (exit code, output lines)."""
     lane_map = lanes(cfg)
-    lane = {p.split(":")[-1]: l for l, p in lane_map.items()}.get(lane, lane)
+    lane = {p.split("/")[-1]: l for l, p in lane_map.items()}.get(lane, lane)
     if lane not in lane_map:
         return 1, [f"unknown lane {lane}; known: {' '.join(lane_map)}"]
-    pane = lane_map[lane]
+    pane = lane_map[lane]   # an hc terminal
     if "/" in job or ".." in job:
         return 1, [f"bad job name {job}"]
     job = job if job.endswith(".md") else job + ".md"

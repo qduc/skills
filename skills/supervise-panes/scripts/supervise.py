@@ -31,7 +31,7 @@ import assign as A   # noqa: E402  shared config, lane and delivery helpers
 
 DEFAULTS = {
     "coordinator": "coordinator",
-    "integrator": "",                      # pane id that receives ready posts
+    "integrator": "",                      # hc terminal (address or name) that receives ready posts
     "integrator_message": "New ready entry in the inbox. Integrate it and post the new candidate tip: {entry}",
     "integrator_authors": [],              # extra names the integrator posts as (its pane short id is always included);
                                            # their "ready" posts are not forwarded back
@@ -113,10 +113,9 @@ def child_busy(pane):
     rx = cfg("child_busy_re")
     if not rx:
         return False
-    rc, out = A.run("herdr", "pane", "process-info", "--pane", pane)
-    try:
-        todo = [p["pid"] for p in json.loads(out)["result"]["process_info"]["foreground_processes"] or []]
-    except (ValueError, KeyError, TypeError):
+    fg = (A.terminal(pane) or {}).get("foreground") or {}
+    todo = [fg["pid"]] if isinstance(fg.get("pid"), int) else []
+    if not todo:
         return False
     seen, kids = set(), []
     for pid in todo:
@@ -208,7 +207,7 @@ class Supervisor:
             if who == coord:
                 continue
             integ = cfg("integrator")
-            if (integ and who not in {*cfg("integrator_authors"), integ.split(":")[-1]} and re.search(r"\bready\b", h, re.I)
+            if (integ and who not in {*cfg("integrator_authors"), integ.split("/")[-1]} and re.search(r"\bready\b", h, re.I)
                     and not re.search(cfg("ready_exclude_re"), h, re.I)):
                 msg = cfg("integrator_message").format(entry=h[4:200])
                 result = A.deliver(CFG, cfg("integrator"), msg, DRY)
@@ -222,11 +221,11 @@ class Supervisor:
         status, now = A.agent_status(), time.time()
         for lane, pane in A.lanes(CFG).items():
             screen = A.visible(pane)
-            self.once(("missing", lane), screen is None, f"MISSING {lane} pane {pane} not found")
+            self.once(("missing", lane), screen is None, f"MISSING {lane} terminal {pane} not found")
             if screen is None:
                 continue
             self.once(("nohook", lane), pane not in status,
-                      f"NOHOOK {lane} not in herdr agent list; using the footer (see the herdr skill)")
+                      f"NOHOOK {lane}: hc reports no agent status; using the footer")
             idle, src = lane_state(pane, screen, status)
             jobs = A.owned(CFG, lane, pane)
             if DRY:
@@ -450,7 +449,7 @@ def status():
     for lane, pane in {**A.lanes(CFG), **cfg("watch_only")}.items():
         screen = A.visible(pane, 10)
         if screen is None:
-            print(f"  {lane:12} {pane}: pane not found")
+            print(f"  {lane:12} {pane}: terminal not found")
             continue
         idle, src = lane_state(pane, screen, st)
         last = next((h for h in reversed(heads) if author(h) in A.aliases(lane, pane)), None)
