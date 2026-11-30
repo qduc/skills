@@ -125,11 +125,18 @@ def main():
         fail(result, f"hc run failed: {err or data}")
     term = result["address"] = data["address"]
 
-    rc, waited, err = hc_json("wait", term, "--timeout", str(a.timeout), timeout=a.timeout + 15)
-    if waited.get("reason") == "exit" or waited.get("ended") and waited.get("exit_code") is not None:
-        fail(result, "Term2 exited during startup", term)
-    if waited.get("status") != "idle":
-        fail(result, f"Term2 not idle after startup: {waited or err}", term)
+    # `hc wait` also returns when a message reaches the caller (reason "message"); that says
+    # nothing about this terminal, so keep waiting until it is idle, exits, or the deadline passes.
+    deadline = time.monotonic() + a.timeout
+    while True:
+        left = max(1, int(deadline - time.monotonic()))
+        rc, waited, err = hc_json("wait", term, "--timeout", str(left), timeout=left + 15)
+        if waited.get("reason") == "exit" or waited.get("ended") and waited.get("exit_code") is not None:
+            fail(result, "Term2 exited during startup", term)
+        if waited.get("status") == "idle" or state_of(term)[1] == "idle":
+            break
+        if time.monotonic() >= deadline:
+            fail(result, f"Term2 not idle after startup: {waited or err}", term)
 
     hc("keys", term, "ctrl+u")
     _, _, before = state_of(term)
