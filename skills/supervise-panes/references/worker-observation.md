@@ -34,10 +34,14 @@ the last checkpoint before calling a worker stalled.
 
 - `blocked`: read the screen. Answer only decisions covered by recorded
   authority; otherwise escalate the exact question to the user.
-- `error`: for an upstream provider error (`service_unavailable_error`,
-  `Use /retry-turn`), confirm the worker is idle at that prompt and reconcile
-  partial effects, then `hc send <name> "/retry-turn"`. Confirm activity resumed.
-  If recovery fails, do not automatically re-dispatch uncertain work.
+- Provider error (`Model request stalled`, `service_unavailable_error`,
+  `Use /retry turn`): hc reports a Term2 worker in this state as plain `idle`,
+  not `error`, so the only signal is a finished turn with no report. Read the
+  screen. Reconcile partial effects, then `hc send <name> "/retry-turn"`. If a
+  message was sent during the failed turn, Term2 shows **Queue paused** and
+  ignores pasted text. Press `hc keys <name> r` to resume, which runs the queued
+  message as the next turn with full history, or `x` to discard it. Confirm activity
+  resumed. If recovery fails, do not automatically re-dispatch uncertain work.
 - Turn ended, no report: read the last screen. If it stopped early, steer it
   with the specific remaining work; if it is waiting on you, answer.
 - Exited: inspect partial output and the worktree before relaunching under a
