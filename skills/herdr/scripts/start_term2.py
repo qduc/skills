@@ -33,9 +33,9 @@ def launch(args, run=subprocess.run):
                "provider": args.provider, "model": args.model,
                "effort": args.effort, "acknowledgement": "not_verified"}
 
-    def call(*parts):
-        return run([args.herdr, *parts], capture_output=True, text=True,
-                   timeout=args.timeout_ms / 1000 + 2)
+    def call(*parts, timeout_seconds=None):
+        timeout = args.timeout_ms / 1000 + 2 if timeout_seconds is None else timeout_seconds
+        return run([args.herdr, *parts], capture_output=True, text=True, timeout=timeout)
 
     def decode(result):
         try:
@@ -43,8 +43,8 @@ def launch(args, run=subprocess.run):
         except (ValueError, TypeError) as error:
             raise LaunchError("Invalid Herdr JSON: " + (result.stderr or result.stdout)) from error
 
-    def checked(*parts):
-        result = call(*parts)
+    def checked(*parts, timeout_seconds=None):
+        result = call(*parts, timeout_seconds=timeout_seconds)
         if result.returncode:
             raise LaunchError(result.stderr or result.stdout or "Herdr command failed")
         return result
@@ -53,6 +53,40 @@ def launch(args, run=subprocess.run):
         data = decode(checked("agent", "get", pane))["result"]["agent"]
         if data.get("agent") != "term2" or data.get("agent_status") not in ("idle", "done"):
             raise LaunchError("Expected an idle interactive Term2; refusing terminal input")
+
+    def idle_after_prompt(pane):
+        """Allow Herdr's agent index a short grace after the visible prompt appears."""
+        deadline = time.monotonic() + 3.0
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise LaunchError("Term2 prompt visible but Herdr agent recognition timed out")
+            result = call("agent", "get", pane, timeout_seconds=remaining)
+            if time.monotonic() >= deadline:
+                raise LaunchError("Term2 prompt visible but Herdr agent recognition timed out")
+            if not result.returncode:
+                data = decode(result)["result"]["agent"]
+                if data.get("agent") != "term2" or data.get("agent_status") not in ("idle", "done"):
+                    raise LaunchError("Expected an idle interactive Term2; refusing terminal input")
+                return
+            try:
+                error = decode(result).get("error", {})
+            except LaunchError:
+                raise LaunchError(result.stderr or result.stdout or "Herdr agent lookup failed")
+            if error.get("code") != "agent_not_found":
+                raise LaunchError(result.stderr or result.stdout or "Herdr agent lookup failed")
+            # Only keep waiting while the exact Term2 route and empty prompt are visible.
+            screen = checked("pane", "read", pane, "--source", "visible", "--lines", "80",
+                             timeout_seconds=max(0.001, deadline - time.monotonic())).stdout
+            if time.monotonic() >= deadline:
+                raise LaunchError("Term2 prompt visible but Herdr agent recognition timed out")
+            route = (args.provider + "/" + args.model).lower()
+            if route not in screen.lower() or not re.search(PROMPT_LINE, screen):
+                raise LaunchError("Agent not recognized and visible Term2 prompt/route not confirmed")
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise LaunchError("Term2 prompt visible but Herdr agent recognition timed out")
+            time.sleep(min(0.1, remaining))
 
     def visible(pane):
         return checked("pane", "read", pane, "--source", "visible", "--lines", "80").stdout
@@ -104,7 +138,7 @@ def launch(args, run=subprocess.run):
             checked("pane", "run", pane, shlex.join(command))
         checked("pane", "wait-output", pane, "--source", "visible",
                 "--regex", PROMPT_LINE, "--timeout", str(args.timeout_ms))
-        idle(pane)
+        idle_after_prompt(pane)
         result = call("agent", "prompt", pane, prompt, "--wait", "--until", "working",
                       "--timeout", str(args.timeout_ms))
         data = decode(result)
