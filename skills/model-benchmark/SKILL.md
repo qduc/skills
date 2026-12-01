@@ -82,9 +82,13 @@ Each of these cost a run before it was written down (2026-12-01, agy Gemini 4 gr
   Google quota lasted about 24 runs (~4.4M input and ~0.9M output tokens) before
   "Individual quota reached". agy has a 5-hour and a weekly limit per model group, and the error doesn't say which; read both with `/usage` in an interactive agy (type it as raw keys, since `hc send` wraps text and agy treats it as a prompt). On Google AI Pro, one exhausted 5-hour window used about 26% of the weekly Gemini limit. Send one tiny prompt per model
   before launching. Mark quota-killed runs invalid and rerun them later; never
-  score them 0. Run quota-limited harnesses one task at a time: five agy tasks in
-  parallel exhausted the quota in about 30 minutes, killing 12 of 18 runs, with a
-  roughly 4 h reset.
+  score them 0. Never launch quota-limited runs blind in parallel: five agy tasks
+  at once exhausted the quota in about 30 minutes, killing 12 of 18 runs. Admit runs
+  against a budget instead: before each start, read the five-hour % left from
+  `/usage` and start only if it covers every running config plus the new one
+  (on Google AI Pro an agy high run cost ~17% of a window, medium ~11%). When
+  nothing fits, sleep until the stated reset. Three at a time this way ran 6
+  configs in 35 minutes on 44% of a window with no kills.
 - **Rotate candidate order per task.** Candidates run in listed order, so if quota
   or patience runs out it always hits the last config. Rotate the order across
   tasks so no config is systematically last.
