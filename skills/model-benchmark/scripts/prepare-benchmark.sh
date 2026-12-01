@@ -158,6 +158,18 @@ git -C "$REPO_DIR" archive "$BASE_COMMIT" | tar -x -C "$OUTPUT_DIR/reference"
 rm -rf "$OUTPUT_DIR/reference/.git"
 echo "$(git -C "$REPO_DIR" rev-parse "$BASE_COMMIT")" > "$OUTPUT_DIR/control/base_commit"
 
+# A task written against an older layout (e.g. `source/` before the move to `src/`) and
+# archived from HEAD has no directory for its evaluator. Every candidate then works on
+# code the task no longer describes and the evaluator silently records nothing
+# (2026-12-01: f-security-002 lost a whole 8-candidate run this way). Refuse early.
+EVAL_REL=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get('evaluator_test_path') or '')" "$TASK_DIR/task.json")
+if [ -n "$EVAL_REL" ] && [ ! -d "$OUTPUT_DIR/reference/$(dirname "$EVAL_REL")" ]; then
+  echo "Error: evaluator directory $(dirname "$EVAL_REL") does not exist at $BASE_COMMIT."
+  echo "The task is stale for this tree: pin a base_commit where that layout exists, or update the task."
+  echo "Partial run left at $OUTPUT_DIR (not deleted: --output-dir may name a directory you own)."
+  exit 1
+fi
+
 # Anti-cheating: strip files the task manifest marks as leaking the answer.
 STRIP_FILES=$(python3 -c "import json,sys; print('\n'.join(json.load(open(sys.argv[1])).get('strip_files') or []))" "$TASK_DIR/task.json")
 if [ -n "$STRIP_FILES" ]; then

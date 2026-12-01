@@ -64,6 +64,49 @@ conclusions — several confounds are not controllable and must be reported.
 
 ---
 
+## Lessons from earlier runs
+
+Each of these cost a run before it was written down (2026-12-01, agy Gemini 4 grid).
+
+- **Name the exact model and effort.** A harness launched without `--model` uses
+  whatever the user last picked: one "default" agy run turned out to be Gemini 4
+  Neon *Low*. Put the full model id in every spec (agy encodes effort in the id,
+  e.g. `gemini-4-hydrogen-medium`), and check the model in the run log.
+- **A time cap is part of what you measure.** With a 600 s cap, high and xhigh
+  effort mostly timed out with empty or non-compiling diffs. They scored 0, and
+  that measured the cap, not the model. Decide before you start whether you're
+  asking "best under a time box" (keep the cap, and say so) or "best result"
+  (`--timeout 0`, no limit). Never rank efforts across a cap that only some of
+  them hit.
+- **Check quota first, and treat exhaustion as invalid, not failed.** agy's
+  Google quota lasted about 24 runs (~4.4M input and ~0.9M output tokens) before
+  "Individual quota reached", with a 57 h reset. Send one tiny prompt per model
+  before launching. Mark quota-killed runs invalid and rerun them later; never
+  score them 0.
+- **Rotate candidate order per task.** Candidates run in listed order, so if quota
+  or patience runs out it always hits the last config. Rotate the order across
+  tasks so no config is systematically last.
+- **Suspect the evaluator before the models.** When every candidate fails the
+  same hidden tests, read a failing diff before believing it. On
+  `r-retry-abort-backoff`, correct fixes failed because the test injects a sleep
+  that ignores the abort signal (see Known-broken tasks). A test that only accepts
+  one mechanism is a lottery, not a gate.
+- **Pass/fail rarely separates strong configs.** On `r-ws-session-lifetime` every
+  config that finished passed 8/8. Run the blind judge with `--include-human
+  <origin commit>` whenever pass rates tie. In the 2026-12-01 grid the judge was
+  the only real signal.
+- **Rerun in fresh workspaces.** `run-candidates.sh --only` reuses the old
+  workspace, including that candidate's previous edits. To rerun a candidate,
+  prepare a new run with just the candidates you need.
+- **Check that the evaluator produced statuses.** `run-evaluator.sh` exits 0 even
+  when it can't evaluate a candidate. After it runs, confirm every candidate has
+  a `.evaluator.status`; a missing one means the task, not the candidate, failed.
+  `prepare-benchmark.sh` now refuses a task whose evaluator directory is missing
+  at the archived commit.
+- **Keep timing claims rough when the machine is shared.** Test suites from other
+  workers ran during the grid, so wall-clock times are comparable only to within
+  a large margin.
+
 ## Curated Real-World Benchmark Tasks
 
 The skill includes pre-packaged, validated tasks in `tasks/`:
