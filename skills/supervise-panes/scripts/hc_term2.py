@@ -8,15 +8,14 @@ usage: hc_term2.py --name NAME --cwd DIR --provider P --model M --brief FILE
 
 It does what a bare `hc run` gets wrong for Term2:
 
-- A prompt on Term2's command line runs it headless, so it can't be steered.
-  The TUI starts with no prompt; the brief is sent once hc reports it idle.
+- A bare prompt on Term2's command line runs it headless, so it can't be
+  steered. The helper passes the brief line with `-i`, which starts the TUI
+  and submits it once as the first message (term2 #540, v2.3.0-dev+b6f4088 and
+  later), and the worker stays steerable.
 - The Term2 daemon refuses clients whose launch environment (PATH, TERM, ...)
   differs from its own. The hc core's environment differs from the user's
   shell, so Term2 starts through the user's login shell, like a human pane.
   When that still mismatches, the helper says so; rerun with --in-process.
-- Under hc's headless emulator a terminal probe reply can leave a stray
-  character in Term2's composer, which would be glued to the brief. The
-  composer is cleared (ctrl+u) before sending.
 - The brief stays in a file. The worker gets one line naming the file and the
   terminal to report to with `hc send` when done or stuck.
 
@@ -52,8 +51,8 @@ def state_of(term):
     return data.get("state"), state, data.get("turn")
 
 
-def term2_argv(a):
-    argv = ["term2", "-p", a.provider, "-m", a.model]
+def term2_argv(a, message):
+    argv = ["term2", "-p", a.provider, "-m", a.model, "-i", message]
     if a.effort:
         argv += ["-r", a.effort]
     if a.auto_approve:
@@ -63,7 +62,7 @@ def term2_argv(a):
     return argv
 
 
-def launch_argv(a):
+def launch_argv(a, message):
     shell = os.environ.get("SHELL") or "/bin/sh"
     run = ["run", "--bg", "--name", a.name, "--cwd", a.cwd, "--label", "role=worker"]
     for label in a.label:
@@ -72,7 +71,7 @@ def launch_argv(a):
         run.append("--outlive-parent")
     if a.parent:
         run += ["--parent", a.parent]
-    return run + ["--", shell, "-lic", "exec " + shlex.join(term2_argv(a))]
+    return run + ["--", shell, "-lic", "exec " + shlex.join(term2_argv(a, message))]
 
 
 def fail(result, msg, term=None):
@@ -101,7 +100,7 @@ def main():
                     help="keep the worker when this session ends; use for work another session may resume")
     ap.add_argument("--in-process", action="store_true", help="run Term2 without the shared daemon")
     ap.add_argument("--parent", help="terminal that receives reports (default: $HC_TERMINAL_ID)")
-    ap.add_argument("--timeout", type=int, default=90, help="seconds to wait for the TUI to become idle")
+    ap.add_argument("--timeout", type=int, default=90, help="seconds to wait for the first turn to start")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
 
@@ -113,7 +112,7 @@ def main():
         sys.exit("no report target: run inside an hc terminal ($HC_TERMINAL_ID) or pass --parent")
     message = (f"Read and carry out the brief at {a.brief}. When you finish or get stuck, "
                f"run: hc send {report_to} \"<one-line outcome and your report path>\"")
-    argv = launch_argv(a)
+    argv = launch_argv(a, message)
     result = {"name": a.name, "cwd": a.cwd, "provider": a.provider, "model": a.model,
               "effort": a.effort, "brief": a.brief, "report_to": report_to}
     if a.dry_run:
@@ -125,34 +124,20 @@ def main():
         fail(result, f"hc run failed: {err or data}")
     term = result["address"] = data["address"]
 
-    # `hc wait` also returns when a message reaches the caller (reason "message"); that says
-    # nothing about this terminal, so keep waiting until it is idle, exits, or the deadline passes.
+    # The brief goes in through `-i`, so the first turn starts once the TUI has finished setup.
     deadline = time.monotonic() + a.timeout
-    while True:
-        left = max(1, int(deadline - time.monotonic()))
-        rc, waited, err = hc_json("wait", term, "--timeout", str(left), timeout=left + 15)
-        if waited.get("reason") == "exit" or waited.get("ended") and waited.get("exit_code") is not None:
-            fail(result, "Term2 exited during startup", term)
-        if waited.get("status") == "idle" or state_of(term)[1] == "idle":
-            break
-        if time.monotonic() >= deadline:
-            fail(result, f"Term2 not idle after startup: {waited or err}", term)
-
-    hc("keys", term, "ctrl+u")
-    _, _, before = state_of(term)
-    rc, out, err = hc("send", term, message, timeout=90)
-    if rc != 0:
-        fail(result, f"hc send failed: {err or out}", term)
-    for _ in range(20):
+    while time.monotonic() < deadline:
         live, state, turn = state_of(term)
         if live != "live":
-            fail(result, "Term2 exited after the brief was sent", term)
-        if state == "working" or (turn is not None and before is not None and turn > before):
-            result.update(status="started", turn=turn)
+            fail(result, "Term2 exited during startup", term)
+        if state in ("working", "blocked") or (turn or 0) > 0:
+            result.update(status="started", turn=turn, state=state)
             print(json.dumps(result))
             return
-        time.sleep(1)
-    result.update(status="unconfirmed", next_action=f"hc read {term} before resending; the brief may have arrived")
+        if "different launch environment" in screen(term):
+            fail(result, "Term2 daemon refused the launch environment", term)
+        time.sleep(2)
+    result.update(status="unconfirmed", next_action=f"hc read {term}: if the brief is not in the transcript, hc send it once")
     print(json.dumps(result))
     sys.exit(2)
 

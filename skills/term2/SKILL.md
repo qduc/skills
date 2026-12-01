@@ -140,9 +140,11 @@ What it works around, if you launch by hand:
   differs from the user's shell, so launch through the login shell
   (`hc run --bg --name t -- "$SHELL" -lic 'exec term2 ...'`) or add `--in-process`.
 - **Absolute paths**: the hc core's `PATH` may not contain `term2` at all.
-- **Stray composer character**: under hc's headless emulator a terminal probe
-  reply can leave `\` in the composer at startup. Send `hc keys <t> ctrl+u`
-  before the first message.
+- **First message**: `term2 -i "<prompt>"` (v2.3.0-dev+b6f4088 and later)
+  starts the TUI and submits the prompt once as its first message; the session
+  stays steerable. Older builds needed an idle wait, `hc keys <t> ctrl+u` to
+  clear a stray `\` left by a late terminal probe reply (fixed in term2 #543),
+  then `hc send`.
 
 hc reports term2's status (`hc get <t>` → `status: {app: term2, state: idle}`),
 so `hc wait <t>` and `hc wait --children any` follow its turns. Read the screen
@@ -174,7 +176,7 @@ CLI flags (`-p`, `-m`, `-r`, `-l`) override persisted settings for that invocati
 
   **Verify, do not assume:** grep the run's tee'd stdout for a distinctive phrase from your message. Present in `herdr pane read` but absent from the tee log = terminal echo only. Headless runs persist conversation logs (including `--lite` runs); use `term2 --resume ls` from the same project directory to find their IDs. A transcript or a later resumed turn does not prove a mid-flight message was delivered.
 
-  **Default to interactive when running under a terminal multiplexer.** Launch the TUI (`term2 -m <model> -p <provider> -r high`). In hc, send the first message after `hc wait` reports idle (see [Running term2 in hc](#running-term2-in-hc-herdr-core)). In herdr, use `herdr agent prompt` when supported, else the [Herdr verified-idle initial-input fallback](../herdr/SKILL.md#initial-input-fallback-for-an-unintegrated-tui). Reserve positional prompts for contexts with no tty, such as a shell tool or pipeline.
+  **Default to interactive when running under a terminal multiplexer.** Launch the TUI (`term2 -m <model> -p <provider> -r high`), passing the first message with `-i "<prompt>"` to keep it interactive. Without `-i`, in hc send the first message after `hc wait` reports idle (see [Running term2 in hc](#running-term2-in-hc-herdr-core)). In herdr, use `herdr agent prompt` when supported, else the [Herdr verified-idle initial-input fallback](../herdr/SKILL.md#initial-input-fallback-for-an-unintegrated-tui). Reserve positional prompts for contexts with no tty, such as a shell tool or pipeline.
 - **Tool execution requires `--auto-approve`**: In non-interactive mode, tool calls are refused by default unless `--auto-approve` is passed.
 - **Lite mode is a profile choice, not disposable storage**: `--lite` selects minimal context; it does not disable headless conversation persistence or erase history restored by `--resume`.
 - **SSH requires a directory for full sessions**: Pass `--remote-dir` with `--ssh` unless using a lite session; use `--ssh-port` for non-default SSH ports.

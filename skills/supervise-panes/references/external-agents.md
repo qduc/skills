@@ -52,10 +52,10 @@ Write the brief to a file first ([Communication](communication.md) says what
 it holds, including the report path). Name every worker; the name is its
 address in every later command.
 
-**Term2** workers start with the helper, which handles three Term2 traps: a
-positional prompt runs Term2 headless and unsteerable, the Term2 daemon
-rejects clients whose launch environment differs from its own, and a stray
-probe-reply character can sit in the composer at startup.
+**Term2** workers start with the helper, which handles two Term2 traps: a
+bare positional prompt runs Term2 headless and unsteerable (the helper passes
+the brief line with `-i`, which keeps the TUI), and the Term2 daemon rejects
+clients whose launch environment differs from its own.
 
 ```sh
 python3 <skill-dir>/scripts/hc_term2.py --name ws1 --cwd /abs/worktree \

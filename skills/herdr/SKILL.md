@@ -384,7 +384,7 @@ foreground process is doing with stdin.
 **A batch/headless agent run cannot be steered by any mechanism.** It does not read
 stdin. Changing its instructions means killing it and relaunching with an updated
 brief. For term2 specifically, a positional prompt (`term2 ... "<prompt>"`) selects
-that path — see the `term2` skill.
+that path unless `-i` is given, which keeps the TUI — see the `term2` skill.
 
 Typing into such a pane is worse than a no-op:
 
