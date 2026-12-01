@@ -78,6 +78,15 @@ The skill includes pre-packaged, validated tasks in `tasks/`:
 | `r-ws-session-lifetime` | WebSocket session lifetime cap | Rewound bug fix | `source/providers/responses-websocket-sessions.ts` | Vitest: error listener attached; idle socket retired before 60 min |
 | `r-concise-toolrun-collapse` | Collapse tool runs in concise mode | Rewound feature | `source/components/message/MessageList.tsx` | verify.sh only; quality settled by blind judge |
 
+**Known-broken tasks (2026-12-01):**
+- `f-security-002-symlink-traversal` (and other tasks without `base_commit` that target
+  `source/`) is stale: term2 moved to `src/`, so `prepare-benchmark.sh` archives HEAD and the
+  evaluator path no longer exists. Rewind it to a `base_commit` before using it.
+- The `r-retry-abort-backoff` evaluator is not solution-agnostic. It injects a `sleep` that
+  ignores the abort signal, so a correct fix that passes the signal into an abortable sleep fails
+  while only a race inside `RetryingModel` passes. Every model so far, terra, luna, sol and the
+  Gemini 4 grid, "failed" it. Read its scores through the blind judge, not pass/fail.
+
 ### Rewound tasks (`base_commit`)
 
 A task may set `"base_commit"` in `task.json` to the parent of a real merged
