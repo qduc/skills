@@ -105,7 +105,9 @@ takes over with `hc attach <name>` from any terminal and detaches with
   arrive late, after newer events. Match each one to
   a worker and brief, and verify the artifact before acting on it.
 - **The report file is the durable record.** A message is the wake signal,
-  but the worker's report file is what survives a lost session. A report older
+  but the worker's report file is what survives a lost session. hc also
+  refuses a worker's `hc send` while your terminal shows a dialog (such as a
+  question to the user), so after any dialog check report files directly. A report older
   than the dispatch or latest steer doesn't count.
 - **Read** with `hc read <name> --lines 100`. While a worker is working,
   blocked or in error, history reads return only the screen, marked incomplete.
