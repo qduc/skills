@@ -82,6 +82,13 @@ hc send review "Read and carry out the brief at /abs/briefs/review.md. When done
 Codex must run with `--no-daemon` so its commands stay inside hc. Check a
 `first_message.sent: false` launch with `hc read` before sending.
 
+**Working directory.** Launch every worker, reviewers included, with `--cwd`
+set to its own worktree, which you create before launch. Never launch one in
+the shared primary checkout, even if its brief says to make a worktree: its
+shell starts there, and suites it runs read the primary `dist/` that you
+rebuild after merges. On 2026-12-01 a grok reviewer launched there ran the
+integration tier against main while the coordinator rebuilt `dist/` under it.
+
 **Lifetime.** Children end when their parent's program ends. Pass
 `--outlive-parent` for work that may outlast this session or be resumed by
 another coordinator, and record the address so the next session can find it.
