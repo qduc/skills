@@ -191,6 +191,31 @@ def usage_pi(log_path):
     return acc, calls
 
 
+def usage_agy(log_path):
+    """agy -p --output-format json prints one JSON object carrying `usage`."""
+    acc = dict(ZERO)
+    calls = 0
+    with open(log_path, errors="replace") as f:
+        for line in f:
+            line = line.strip()
+            if not line.startswith("{"):
+                continue
+            try:
+                ev = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            u = ev.get("usage") or {}
+            if not u.get("total_tokens"):
+                continue
+            add(acc,
+                input=u.get("input_tokens", 0),
+                cached_input=u.get("cache_read_tokens", 0),
+                output=u.get("output_tokens", 0),
+                reasoning=u.get("thinking_tokens", 0))
+            calls += ev.get("num_turns", 1) or 1
+    return acc, calls
+
+
 def usage_term2(traffic_root, start_epoch, end_epoch):
     """term2 writes no usage to stdout; recover it from the traffic log.
 
@@ -338,6 +363,9 @@ def main():
             elif harness == "pi":
                 acc, calls = usage_pi(log)
                 source = "pi --mode json"
+            elif harness == "agy":
+                acc, calls = usage_agy(log)
+                source = "agy --output-format json"
 
         total = acc["input"] + acc["cached_input"] + acc["output"]
         rec = {
