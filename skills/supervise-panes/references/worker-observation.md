@@ -45,7 +45,7 @@ the last checkpoint before calling a worker stalled.
 - Turn ended, no report: read the last screen. A Term2 footer showing
   `Tasks · N active` means it ended the turn to wait on its own background
   commands (usually long test runs) and resumes when they finish. hc shows
-  that as `idle` too. That's not a stall; re-arm the wait. If it stopped early, steer it
+  that as `idle` too. That's not a stall; re-arm the wait. Otherwise, if it stopped early, steer it
   with the specific remaining work; if it is waiting on you, answer.
 - Exited: inspect partial output and the worktree before relaunching under a
   new name with a brief that states what is already done.
