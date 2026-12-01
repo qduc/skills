@@ -80,7 +80,7 @@ Each of these cost a run before it was written down (2026-12-01, agy Gemini 4 gr
   them hit.
 - **Check quota first, and treat exhaustion as invalid, not failed.** agy's
   Google quota lasted about 24 runs (~4.4M input and ~0.9M output tokens) before
-  "Individual quota reached", with a 57 h reset. Send one tiny prompt per model
+  "Individual quota reached". The error claimed a 57 h reset, yet agy worked again about 4 h later; the two errors look alike, so trust only a probe. Send one tiny prompt per model
   before launching. Mark quota-killed runs invalid and rerun them later; never
   score them 0. Run quota-limited harnesses one task at a time: five agy tasks in
   parallel exhausted the quota in about 30 minutes, killing 12 of 18 runs, with a
