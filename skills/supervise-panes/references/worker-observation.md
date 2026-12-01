@@ -42,7 +42,10 @@ the last checkpoint before calling a worker stalled.
   ignores pasted text. Press `hc keys <name> r` to resume, which runs the queued
   message as the next turn with full history, or `x` to discard it. Confirm activity
   resumed. If recovery fails, do not automatically re-dispatch uncertain work.
-- Turn ended, no report: read the last screen. If it stopped early, steer it
+- Turn ended, no report: read the last screen. A Term2 footer showing
+  `Tasks · N active` means it ended the turn to wait on its own background
+  commands (usually long test runs) and resumes when they finish. hc shows
+  that as `idle` too. That's not a stall; re-arm the wait. If it stopped early, steer it
   with the specific remaining work; if it is waiting on you, answer.
 - Exited: inspect partial output and the worktree before relaunching under a
   new name with a brief that states what is already done.
