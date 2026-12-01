@@ -17,6 +17,14 @@ and exit events into your input unless the worker was started with
 Re-arm the wait after it returns. Keep one armed at a time; several waits
 compete for the same news.
 
+Term2 workers end a turn whenever they wait on their own background commands,
+so with several of them busy, `--children any` wakes you every few minutes for
+nothing. Once workers are past admission, wait on their completion files
+instead: one background loop over every report or marker path, with a hard
+`timeout` of about 25 minutes. Treat the timeout as a check-in, and sweep every
+worker. hc still types a worker's `hc send` report, blocked, error and exit
+notes into your input, so you don't lose those.
+
 ## On every wake
 
 1. Run `date`, and judge elapsed time against the last checkpoint.
