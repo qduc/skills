@@ -135,6 +135,13 @@ Each of these cost a run before it was written down (2026-12-01, agy Gemini 4 gr
   workers ran during the grid, so wall-clock times are comparable only to within
   a large margin.
 
+- **Tasks that need `pnpm build` need two manual steps (2026-12-08,
+  `r-test-env-isolation`).** The build reads git HEAD, so give each prepared
+  workspace a fresh one-commit repo (`git init`, commit; no history to leak). The
+  shared `node_modules` comes from the primary checkout and may be behind the
+  base commit, so `pnpm install` in any workspace you build yourself. Hidden
+  checks run without network, where `pnpm` hangs: call binaries directly.
+
 ## Curated Real-World Benchmark Tasks
 
 The skill includes pre-packaged, validated tasks in `tasks/`:

@@ -1,0 +1,13 @@
+Tests in this repository run as the developer, so they can read the developer's real
+credentials. It already happened: a test pointed CHATGPT_LOCAL_HOME at a fake login,
+but the code reads term2's own Codex store first, so the test got the real access
+token and printed it in an assertion diff. The suite-wide setup only redirects the
+cache directory (tests/helpers/vitest-cache-isolation.ts).
+
+Fix this so that it covers every similar place, including ones added later. I don't
+want to find and patch leaks one by one. It must hold for every test runner in the
+repository and for the processes tests spawn. Add a guard that fails if the
+protection is missing; adding that guard is approved.
+
+Existing tests must keep passing, and CI must not be silently weakened. Read AGENTS.md
+and follow the repository's rules. Verify your work. Do not commit.

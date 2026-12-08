@@ -1,0 +1,7 @@
+{
+  "task_id": "r-test-env-isolation",
+  "base_commit": "0681a164e3ffc341877b7c1138fc27d731e76d39",
+  "evaluator_test_path": null,
+  "typecheck": true,
+  "strip_files": []
+}
