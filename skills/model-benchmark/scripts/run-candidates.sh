@@ -10,6 +10,7 @@ GO=0
 DRIVER="auto"
 KEEP_PANES=0
 HERDR_WS=""
+SANDBOX=1
 
 usage() {
   cat <<USAGE
@@ -32,6 +33,9 @@ Options:
                           kind (real TUI, lifecycle-aware waiting), cli for the
                           rest. herdr: require a herdr pane for every candidate.
                           cli: force non-interactive invocation.
+  --unsafe-no-sandbox     Run candidates with your real HOME and environment.
+                          Anything they read goes to their provider. Also the
+                          only way to use the herdr driver.
   --keep-panes            Leave herdr tabs/workspace open after the run (debugging)
   --herdr-workspace <id>  Run herdr candidates in this existing workspace instead
                           of a throwaway one created for the benchmark
@@ -47,6 +51,7 @@ while [[ $# -gt 0 ]]; do
     --only) ONLY="$2"; shift 2 ;;
     --driver) DRIVER="$2"; shift 2 ;;
     --keep-panes) KEEP_PANES=1; shift ;;
+    --unsafe-no-sandbox) SANDBOX=0; shift ;;
     --herdr-workspace) HERDR_WS="$2"; shift 2 ;;
     --parallel) PARALLEL=1; shift ;;
     --go) GO=1; shift ;;
@@ -60,6 +65,14 @@ case "$DRIVER" in
   auto|herdr|cli) ;;
   *) echo "Error: --driver must be auto, herdr, or cli"; exit 1 ;;
 esac
+# A herdr pane starts from the user's shell, which the sandbox cannot wrap.
+if [ "$SANDBOX" = 1 ]; then
+  if [ "$DRIVER" = "herdr" ]; then
+    echo "Error: --driver herdr cannot be sandboxed; it needs --unsafe-no-sandbox."
+    exit 1
+  fi
+  DRIVER="cli"
+fi
 if [ "$DRIVER" != "cli" ] && ! command -v herdr >/dev/null 2>&1; then
   if [ "$DRIVER" = "herdr" ]; then
     echo "Error: --driver herdr requested but the herdr CLI is not on PATH."
@@ -102,7 +115,20 @@ echo " Comparison mode: $MODE"
 echo " Timeout:         ${TIMEOUT_SECS}s per candidate"
 echo " Execution:       $([ "$PARALLEL" = 1 ] && echo parallel || echo sequential)"
 echo " Driver:          $DRIVER"
+echo " Sandbox:         $([ "$SANDBOX" = 1 ] && echo on || echo "OFF - candidates can read your secrets")"
 echo "=================================================="
+
+# candidate_field <candidate> <harness|provider>
+candidate_field() {
+  python3 -c "
+import json, sys
+spec = json.load(open(sys.argv[1]))['candidate_specs'][sys.argv[2]]
+value = spec.get(sys.argv[3])
+if value is None and sys.argv[3] == 'provider':
+    value = (spec.get('model') or '').split('/')[0]
+print(value or '')
+" "$CONTROL_DIR/meta.json" "$1" "$2"
+}
 
 # Build the plan first so the user can approve it before anything is spent.
 declare -A PLAN_CWD PLAN_ARGV PLAN_DRIVER
@@ -138,6 +164,11 @@ for CANDIDATE in "${CANDIDATES[@]}"; do
   if python3 "${SKILL_ROOT}/scripts/lib/harness-cmd.py" "$HARNESS_REGISTRY" "$BENCH_DIR" "$CANDIDATE" > "$RENDER_FILE" 2>/dev/null; then
     mapfile -d '' -t PARTS < "$RENDER_FILE"
     rm -f "$RENDER_FILE"
+    if [ "$SANDBOX" = 1 ]; then
+      python3 "${SKILL_ROOT}/scripts/lib/isolate.py" --check-only --workspace "${PARTS[0]}" \
+        --harness "$(candidate_field "$CANDIDATE" harness)" \
+        --provider "$(candidate_field "$CANDIDATE" provider)" || exit 1
+    fi
     PLAN_CWD["$CANDIDATE"]="${PARTS[0]}"
     PLAN_ARGV["$CANDIDATE"]=$(printf '%q ' "${PARTS[@]:1}")
     PLAN_DRIVER["$CANDIDATE"]="cli"
@@ -196,6 +227,13 @@ run_one() {
   mapfile -d '' -t argv < "$render_file"
   rm -f "$render_file"
   argv=("${argv[@]:1}")
+
+  if [ "$SANDBOX" = 1 ]; then
+    argv=(python3 "${SKILL_ROOT}/scripts/lib/isolate.py" --workspace "$cwd"
+      --harness "$(candidate_field "$candidate" harness)"
+      --provider "$(candidate_field "$candidate" provider)"
+      --collect-traffic "$CONTROL_DIR/${candidate}.traffic" -- "${argv[@]}")
+  fi
 
   echo ">>> Running $candidate ..."
   start=$(date +%s)

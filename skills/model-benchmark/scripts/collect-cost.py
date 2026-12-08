@@ -343,8 +343,10 @@ def main():
         acc, calls, source = dict(ZERO), 0, "none"
 
         if harness.startswith("term2"):
+            # Sandboxed runs log into their own HOME; the runner copies it here.
+            sandboxed = os.path.join(control, "%s.traffic" % cand)
             acc, calls = usage_term2(
-                args.term2_traffic_root,
+                sandboxed if os.path.isdir(sandboxed) else args.term2_traffic_root,
                 read_epoch(control, cand, "start", 0),
                 read_epoch(control, cand, "end", 0),
             )

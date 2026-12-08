@@ -23,6 +23,28 @@ A skill for executing rigorous, reproducible, low-cost coding benchmarks on AI m
 
 ---
 
+## Candidates are untrusted
+
+A candidate is an auto-approving shell driven by a model, and whatever it reads
+goes to its provider. On 2026-12-08 an OpenRouter candidate ran the repo's tests,
+which picked up the owner's real Codex login and printed it. So
+`run-candidates.sh` and `run-evaluator.sh` run everything through
+`scripts/lib/isolate.py` (bwrap): fresh HOME, allowlisted environment, own
+workspace only, and just the credential of the provider under test.
+
+- Run `scripts/check-isolation.sh` after touching the sandbox. It spends nothing.
+- A harness/provider pair without an entry in `isolate.py`'s `CREDENTIALS` is
+  refused. Add the smallest entry that works; never mount a whole config folder.
+- The network is shared, so localhost and LAN services remain reachable, and the
+  candidate can read its own provider's credential. Use a low-limit key for
+  providers you don't trust.
+- `--unsafe-no-sandbox` restores the old behaviour. It needs the owner's say-so
+  every time. The herdr driver only works with it.
+- Codex rollouts stay inside the discarded HOME, so a codex run killed by timeout
+  may report less usage than it spent.
+
+---
+
 ## What You Can Compare
 
 The candidate spec decides which variable moves; hold everything else constant.
@@ -231,8 +253,9 @@ Before launching model invocations, present the benchmark configuration:
 ./scripts/run-candidates.sh --benchmark-dir "$BENCH_DIR" --go --timeout 600
 ```
 
-Each candidate is driven by one of two drivers, chosen per harness (`--driver
-auto` by default):
+Sandboxed runs always use the `cli` driver. With `--unsafe-no-sandbox`, each
+candidate is driven by one of two drivers, chosen per harness (`--driver auto`
+by default):
 
 - **herdr** — for harnesses that are hard or unrepresentative to run headless.
   The harness's real TUI is started in a throwaway herdr workspace (one tab per
@@ -274,8 +297,8 @@ python3 scripts/collect-cost.py --benchmark-dir "$BENCH_DIR"
 Writes `control/<candidate>.cost.json` with normalised token counts and a
 dollar figure. Each harness reports usage differently and one does not report
 it at all, so read [cost-capture.md](./references/cost-capture.md) before
-trusting or extending the numbers — especially the term2 prerequisite
-(`logging.debugLogging = true`) and the serial-execution requirement.
+trusting or extending the numbers. Sandboxed term2 runs turn on the logging they
+need; unsandboxed ones need `logging.debugLogging = true` and serial execution.
 
 ### 5. Blind Judge Review
 Extract anonymized diffs and evaluate via a high-capability judge model (e.g. Claude Opus or Gemini Pro). Label assignment is randomized per run to remove positional bias (`--no-shuffle` disables):

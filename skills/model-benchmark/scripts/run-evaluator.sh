@@ -2,6 +2,7 @@
 set -euo pipefail
 
 BENCH_DIR=""
+ISOLATE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/isolate.py"
 
 usage() {
   cat <<USAGE
@@ -68,10 +69,9 @@ for CANDIDATE in $CANDIDATES; do
   # Stage 1a: global typecheck (skipped when the task's verify.sh runs its own)
   if [ "$RUN_TYPECHECK" = "1" ]; then
     echo "=== Typecheck (tsc --noEmit) ===" >> "$OUT_FILE"
-    (
-      cd "$CANDIDATE_DIR"
-      ./node_modules/.bin/tsc --noEmit
-    ) >> "$OUT_FILE" 2>&1 && EXIT_CODE=0 || EXIT_CODE=$?
+    # Everything below runs model-written code, so no secrets and no network.
+    python3 "$ISOLATE" --workspace "$CANDIDATE_DIR" --no-net -- \
+      ./node_modules/.bin/tsc --noEmit >> "$OUT_FILE" 2>&1 && EXIT_CODE=0 || EXIT_CODE=$?
     if [ $EXIT_CODE -ne 0 ]; then
       echo "TYPECHECK FAILED (exit $EXIT_CODE) - skipping test stage" >> "$OUT_FILE"
     fi
@@ -81,10 +81,8 @@ for CANDIDATE in $CANDIDATES; do
     # Case 1: Custom verify.sh script
     if [ -f "$CONTROL_DIR/verify.sh" ]; then
       echo "=== verify.sh ===" >> "$OUT_FILE"
-      (
-        cd "$CANDIDATE_DIR"
-        bash "$CONTROL_DIR/verify.sh"
-      ) >> "$OUT_FILE" 2>&1 && EXIT_CODE=0 || EXIT_CODE=$?
+      python3 "$ISOLATE" --workspace "$CANDIDATE_DIR" --no-net --ro "$CONTROL_DIR/verify.sh" -- \
+        bash "$(realpath "$CONTROL_DIR/verify.sh")" >> "$OUT_FILE" 2>&1 && EXIT_CODE=0 || EXIT_CODE=$?
 
     # Case 2: Vitest evaluator test
     elif [ -f "$CONTROL_DIR/evaluator.test.ts" ]; then
@@ -96,10 +94,8 @@ for CANDIDATE in $CANDIDATES; do
       cp "$CONTROL_DIR/evaluator.test.ts" "$TARGET_TEST_PATH"
 
       echo "=== Hidden evaluator test ($EVALUATOR_TEST_PATH) ===" >> "$OUT_FILE"
-      (
-        cd "$CANDIDATE_DIR"
-        NODE_ENV=test ./node_modules/.bin/vitest run "$EVALUATOR_TEST_PATH" --reporter=verbose
-      ) >> "$OUT_FILE" 2>&1 && EXIT_CODE=0 || EXIT_CODE=$?
+      NODE_ENV=test python3 "$ISOLATE" --workspace "$CANDIDATE_DIR" --no-net -- \
+        ./node_modules/.bin/vitest run "$EVALUATOR_TEST_PATH" --reporter=verbose >> "$OUT_FILE" 2>&1 && EXIT_CODE=0 || EXIT_CODE=$?
 
       # Clean up injected test so it never appears in the candidate diff
       rm -f "$TARGET_TEST_PATH"
