@@ -9,6 +9,8 @@ description: Coordinate autonomous agents across a large project or product-wide
 
 “Galaxy level” means the lead owns the outcome, shared decisions, transitions between domains and final evidence. A “queen” owns a complete user outcome from discovery through repair and verification. Keep follow-ups with that owner while the context is useful.
 
+For a campaign, use [hive-memory](../hive-memory/SKILL.md) when available and retention is allowed. At the start or on resume, recall the project handoff and relevant lessons. Revalidate them against current facts. Before finishing or handing off, save the outcome, open risks and any lessons that would change a future decision. Keep project details local and generalize only safe lessons. The lead does this once for the team. Missing memory never blocks the work.
+
 ## Set the finish line
 
 - Recover the user's goal, existing decisions, authority and constraints. A request for a plan ends at the plan. A request to finish carries through fixes and integrated checks without stopping at each handoff. Publishing, contacting others or spending money needs its own authority.

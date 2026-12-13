@@ -13,6 +13,8 @@ Use current instructions, explicitly selected preferences and existing evidence.
 
 Keep **preferences**, **observations** and **permission for this task** separate. Another user's roster supplies none of them. For a returning user, recheck only what matters to today's decision. A changed login can invalidate billing evidence without invalidating a past quality comparison.
 
+When revisiting a setup, [hive-memory](../hive-memory/SKILL.md) can supply relevant preferences or past pilot evidence if available and allowed. Check changed conditions before relying on it. After a meaningful pilot, return a sanitized lesson for the lead to capture, or save it yourself if running independently with retention allowed. Keep account details and live access decisions out of memory.
+
 ## Discover only relevant options
 
 Start with read-only evidence. Inspect exposed tools, configured integrations, known executable locations, version and help output, and documented status or model listings that are safe to query. Use official sources for changing product claims when needed. Distinguish public plan terms from actual account entitlement. Avoid broad filesystem searches, credential files, raw environment dumps and identifying account details.
