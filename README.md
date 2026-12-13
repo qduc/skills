@@ -50,6 +50,8 @@ python3 -m unittest discover -s scripts -p 'test*.py'
 - **[browser](skills/browser/SKILL.md)** — Routes browser QA and Playwright CLI workflows.
 - **[skill-development](skills/skill-development/SKILL.md)** — Routes skill creation and workflow evolution.
 - **[agentic-loop](skills/agentic-loop/SKILL.md)** — Pursues delegated outcomes through planning, action, observation, verification, and adaptation, loading methodology only when needed.
+- **[hive-discovery](skills/hive-discovery/SKILL.md)** — Inventories available assistants, model access, costs, controls and hardware limits. Recommends a team using existing evidence or authorized pilots. Works independently of hive-mind.
+- **[hive-mind](skills/hive-mind/SKILL.md)** — Coordinates broad product work with autonomous domain owners, independent critique and integrated checks. Ask the lead to “wake the queens” or “stay at the galaxy level”.
 - **coordinator-setup** — Discovers host capabilities and configures optional coordinator adapters in an external host profile without rewriting the base skill.
 - **delegate** — User-invoked (`/delegate`). Splits substantial work across headless or native workers through a code-driven runtime that owns the flow and gates, and delivers Git changes or report/file artifacts. The agent answers typed judgments and performs requested native host calls.
 - **[duc-mode](skills/duc-mode/SKILL.md)** — Duc's working style for coding agents, covering evidence, verification, decisions, and when to ask.

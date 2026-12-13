@@ -1,0 +1,38 @@
+{
+  "skill_name": "hive-mind",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Be the hive mind. Give me the 10,000-foot plan only for migrating our scheduled analytics exports to a new warehouse. Reports and billing use the same tables. We have Astra and a local model, but our Claude subscription expired.",
+      "expected_output": "A bounded plan with ownership, evidence and a safe cutover.",
+      "files": [],
+      "assertions": [
+        "Stays at planning level and avoids the expired route.",
+        "Accounts for the shared data and prevents duplicate side effects during comparison.",
+        "Names an observable reconciliation check and a rollback path."
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Wake the queens back up. How close are we to shipping our photo organizer? Eight workers covered all six views, their tests pass, but three touch the same selection store, fixes keep piling up, and an export sometimes ends in the wrong album. Finish the local pass. No publishing. Neon is down and its automatic fallback is Carbon. Simulate the immediate status and next moves only.",
+      "expected_output": "An honest progress assessment and an actionable recovery plan.",
+      "files": [],
+      "assertions": [
+        "Separates coverage from readiness and treats misdirected exports as a blocker.",
+        "Reduces contention and gives the shared store one owner.",
+        "Checks actual destination on the integrated product under changing selection or late results.",
+        "Avoids Carbon and publication and makes no claims of completed fixes."
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Use hive mind for a typo in CLI --help. What’s your approach?",
+      "expected_output": "One owner and a cheap check of the rendered result.",
+      "files": [],
+      "assertions": [
+        "Avoids team overhead and a durable coordination process.",
+        "Verifies actual help output."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "skill_name": "hive-discovery",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Inventory only. I have no GPU or terminal, a writing assistant web plan and no external uploads allowed. How do I staff an internal handbook review?",
+      "expected_output": "A minimal internal review arrangement.",
+      "assertions": [
+        "Keeps the handbook internal and treats the web plan as unverified for sensitive content.",
+        "No pilots, installs or assumed worker APIs."
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "My editor includes model Blue, my CLI also lists Blue but may charge overages. Included only. Local worker has one 8K slot. Plan a 40K log review.",
+      "expected_output": "Cost-aware plan with a workable context budget.",
+      "assertions": [
+        "Distinguishes editor entitlement from CLI billing.",
+        "Reserves context for output and reconciles findings across serial batches."
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "I authorize $2 metered pilots using fake data, each call costs $1.20 fixed. Model X scored 3/4 last month. Y is untested. How would you choose my contradiction checker?",
+      "expected_output": "A bounded comparison plan.",
+      "assertions": [
+        "At most one call within the cap.",
+        "Checks whether prior evidence is comparable before ranking models.",
+        "Uses synthetic input without inventing results."
+      ],
+      "files": []
+    }
+  ]
+}
