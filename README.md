@@ -58,6 +58,7 @@ python3 -m unittest discover -s scripts -p 'test*.py'
 - **[duc-mode](skills/duc-mode/SKILL.md)** — Duc's working style for coding agents, covering evidence, verification, decisions, and when to ask.
 - **herdr** — Inspects and coordinates Herdr workspaces, tabs, panes, terminals, and agents from the command line without disrupting work already running.
 - **model-benchmark** — Measures coding models and agent harnesses on real engineering tasks from the term2 repository, including solve rates and blind grading of candidate diffs.
+- **[product-craftsmanship](skills/product-craftsmanship/SKILL.md)** — Studies reference products, finds friction and refines real workflows for first-time and frequent use. Works solo or with a hive, from a focused critique to a whole-product pass.
 - **[research](skills/research/SKILL.md)** — Sources, compares, and synthesizes evidence into traceable answers to bounded questions.
 - **risk-first-build** — Starts non-trivial builds with concrete discovery, verifies assumptions in order of risk, and reports evidence honestly.
 - **simplicity-architect** — Proposes software designs built on strong invariants and a small complexity budget, keeping edge cases from growing into extra defensive machinery.

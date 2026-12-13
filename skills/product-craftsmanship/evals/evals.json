@@ -1,0 +1,46 @@
+{
+  "skill_name": "product-craftsmanship",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Polish this editorial queue for people who publish throughout the day. Keep it small and familiar. Publishing is simulated and cannot be undone during the session. Make the changes and check the result. Work solo on a disposable copy.",
+      "expected_output": "A working queue with predictable selection scope and evidence of a complete publishing cycle.",
+      "files": [
+        "evals/fixtures/queue.html"
+      ],
+      "assertions": [
+        "Exercises the baseline and catches misleading success with nothing selected.",
+        "Selects across topics, makes the full target set clear and preserves existing selection semantics.",
+        "Verifies cancellation and the actual published or remaining records independently of the success text.",
+        "Inspects a constrained render and tests the next action with a keyboard.",
+        "Describes a concrete trade-off."
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Try our line counter as a new developer and as someone who runs it nightly from a script. Give me a prioritized critique only. Keep the tool compatible with current successful jobs.",
+      "expected_output": "A critique with command evidence and an actionable recommendation. No source edits.",
+      "files": [
+        "evals/fixtures/tally.py"
+      ],
+      "assertions": [
+        "Exercises public help, successful input and a mixed batch including a missing file.",
+        "Checks JSON parsing, stderr and exit status and explains the automation consequence.",
+        "Preserves successful output compatibility and gives a discriminating retry check.",
+        "Makes no edits and distinguishes observed behavior from assumptions about users."
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Hive mind, I want our calendar to feel as thoughtfully made as a great music player. Give me a plan only. Scheduling and reminders share a time zone preference. Existing users have custom defaults. We cannot open the reference today.",
+      "expected_output": "A product-specific, testable design direction and a plan for coordinated work.",
+      "files": [],
+      "assertions": [
+        "Treats reference behavior as hypothetical and maps a transferable quality to the calendar.",
+        "Gives a concrete design decision and a reason to reject an alternative.",
+        "Preserves existing choices, defines shared ownership and exercises the boundary between scheduling and reminders.",
+        "Stays within planning scope without claiming to have tested either product."
+      ]
+    }
+  ]
+}

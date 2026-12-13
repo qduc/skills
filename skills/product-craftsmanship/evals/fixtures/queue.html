@@ -1,0 +1,49 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Submissions</title>
+<style>
+body { margin: 2rem auto; max-width: 38rem; padding: 0 1rem; font: 16px/1.5 system-ui; color: #213244 }
+button, select { font: inherit; padding: .4rem; }
+li { display: flex; gap: 1rem; align-items: center; border-bottom: 1px solid #ccd; padding: 1rem 0; }
+ul { padding: 0; }
+</style>
+<h1>Submissions</h1>
+<label>Topic <select id="filter"><option>All</option><option>Local</option><option>Science</option></select></label>
+<ul id="items"></ul>
+<button id="release">Publish selected</button>
+<p id="result"></p>
+<script>
+const records = [
+  {title: 'City gardens', topic: 'Local'},
+  {title: 'Moon dust', topic: 'Science'},
+  {title: 'Bird sightings', topic: 'Local'}
+];
+const selected = new Set();
+const published = [];
+const filter = document.querySelector('#filter');
+function render() {
+  const items = document.querySelector('#items');
+  items.replaceChildren();
+  for (const item of records) {
+    if (published.includes(item.title)) continue;
+    if (filter.value !== 'All' && filter.value !== item.topic) continue;
+    const row = document.createElement('li');
+    const label = document.createElement('label');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.checked = selected.has(item.title);
+    box.onchange = () => box.checked ? selected.add(item.title) : selected.delete(item.title);
+    label.append(box, ' ' + item.title);
+    row.append(label);
+    items.append(row);
+  }
+}
+filter.onchange = render;
+document.querySelector('#release').onclick = () => {
+  published.push(...selected);
+  selected.clear();
+  render();
+  document.querySelector('#result').textContent = 'Published.';
+};
+render();
+</script>
