@@ -48,6 +48,7 @@ python3 -m unittest discover -s scripts -p 'test*.py'
 - **[review](skills/review/SKILL.md)** — Routes artifact, code, module, invariant, complexity, and repository reviews, and finding triage.
 - **[engineering](skills/engineering/SKILL.md)** — Routes investigation, debugging, implementation, testing, profiling, and bug retrospectives.
 - **[browser](skills/browser/SKILL.md)** — Routes browser QA and Playwright CLI workflows.
+- **[design](skills/design/SKILL.md)** — Routes UI decisions to the named design principle that governs them, and product craftsmanship passes that study reference products, find friction and refine real workflows, solo or with a hive.
 - **[skill-development](skills/skill-development/SKILL.md)** — Routes skill creation and workflow evolution.
 - **[agentic-loop](skills/agentic-loop/SKILL.md)** — Pursues delegated outcomes through planning, action, observation, verification, and adaptation, loading methodology only when needed.
 - **[hive-discovery](skills/hive-discovery/SKILL.md)** — Inventories available assistants, model access, costs, controls and hardware limits. Recommends a team using existing evidence or authorized pilots. Works independently of hive-mind.
@@ -58,7 +59,6 @@ python3 -m unittest discover -s scripts -p 'test*.py'
 - **[duc-mode](skills/duc-mode/SKILL.md)** — Duc's working style for coding agents, covering evidence, verification, decisions, and when to ask.
 - **herdr** — Inspects and coordinates Herdr workspaces, tabs, panes, terminals, and agents from the command line without disrupting work already running.
 - **model-benchmark** — Measures coding models and agent harnesses on real engineering tasks from the term2 repository, including solve rates and blind grading of candidate diffs.
-- **[product-craftsmanship](skills/product-craftsmanship/SKILL.md)** — Studies reference products, finds friction and refines real workflows for first-time and frequent use. Works solo or with a hive, from a focused critique to a whole-product pass.
 - **[research](skills/research/SKILL.md)** — Sources, compares, and synthesizes evidence into traceable answers to bounded questions.
 - **risk-first-build** — Starts non-trivial builds with concrete discovery, verifies assumptions in order of risk, and reports evidence honestly.
 - **simplicity-architect** — Proposes software designs built on strong invariants and a small complexity budget, keeping edge cases from growing into extra defensive machinery.

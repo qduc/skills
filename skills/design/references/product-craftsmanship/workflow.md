@@ -1,8 +1,3 @@
----
-name: product-craftsmanship
-description: Discover and improve the experience of using a product when the user delegates product judgment, asks for a polish pass, or wants to learn from excellent reference products. Covers usability, visual and interaction design, continuity, speed and trust across apps, developer tools and services. Works solo or with a team. Use for experience and design questions beyond a specified edit, routine debugging or code review.
----
-
 # Product craftsmanship
 
 Find the friction the user has stopped noticing. Make a real task easier to understand, safer to perform and more satisfying to repeat. One agent can do this entire pass with the project's existing tools.

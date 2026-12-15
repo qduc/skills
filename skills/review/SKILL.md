@@ -19,4 +19,4 @@ Choose the workflow that fits the task and read its file before following it. Lo
 
 Keep the scope of each method distinct. Triage can follow any review; load both when needed.
 
-Names of related methods may appear in the workflow text: `engineering` contains investigation, debugging, implementation, testing, profiling, and bug-retro; `review` contains code-review, adversarial-review, deep-module-review, invariant-reviewer, proportionality-review, slop-audit, and finding-triage; `browser` contains browser-qa and playwright-cli; `skill-development` contains skill-creator and workflow-evolution. Load the named parent and method when needed.
+Names of related methods may appear in the workflow text: `engineering` contains investigation, debugging, implementation, testing, profiling, and bug-retro; `review` contains code-review, adversarial-review, deep-module-review, invariant-reviewer, proportionality-review, slop-audit, and finding-triage; `browser` contains browser-qa and playwright-cli; `skill-development` contains skill-creator and workflow-evolution; `design` contains principles and product-craftsmanship. Load the named parent and method when needed.
