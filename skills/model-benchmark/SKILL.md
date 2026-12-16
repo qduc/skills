@@ -175,9 +175,10 @@ entered as an extra blind candidate (see below).
 
 Two rules keep a rewound task honest:
 
-- **Prove red before green.** The evaluator must fail at `base_commit` and pass
-  at the origin commit. An evaluator that is green at the baseline measures
-  nothing, and you will not notice from the results alone.
+- **Calibrate the evaluator.** Confirm the expected behavior fails at
+  `base_commit` and passes at the origin commit. Inspect the cause. If setup
+  failed or the intended test never ran, repair the evaluator and repeat
+  both checks before scoring any model.
 - **The evaluator must be solution-agnostic.** Tests that call a helper the
   original author happened to name are a naming lottery, not a correctness
   gate. Reject a commit as a task source if its tests only exercise new private

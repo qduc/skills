@@ -5,6 +5,10 @@ description: Review pull requests, code changes, specifications, designs, module
 
 # Review
 
+Try to disprove the change's main claim with a concrete counterexample.
+Then try to disprove your finding. Drop it if the evidence rules it out,
+or narrow it to the conditions you can support.
+
 Choose the workflow that fits the task and read its file before following it. Load additional workflows only when their distinct methods are needed; simple requests may not need a workflow. Paths in each workflow are relative to that workflow’s directory. The former skill names below identify workflows, not separately installed skills.
 
 | Need | Workflow |

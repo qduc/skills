@@ -17,7 +17,9 @@ constraints, freshness requirements, available access, and time or search budget
 Reuse existing working state. Infer minor reversible defaults; ask only about
 ambiguities that materially change the answer. Define the smallest answerable
 question, relevant geography/population/version/time period, comparison criteria,
-and what evidence would be sufficient. Keep exclusions explicit when consequential.
+and what evidence would be sufficient. For a recommendation, identify what
+would reverse it and look for that evidence before committing to a view.
+Keep exclusions explicit when consequential.
 
 Contribute PLAN through question and search design; ACT/OBSERVE through retrieval
 and extraction; VERIFY through source-to-claim checks; ADAPT through resolving
