@@ -34,8 +34,11 @@ Each outcome is one worker's bounded job with one accountable result.
   Choose `true` when the behavior is easy to get subtly wrong, a regression would
   be expensive, or tests written by the implementer would only mirror its own
   assumptions. Then a separate worker writes the tests before anyone implements,
-  at least one of your checks must fail once they exist, the tests are reviewed
-  for missing cases, and the implementing worker cannot modify them; a check may
+  and at least one check must expose the missing behavior. Use a test
+  command that exits 0 on success and 1 on a test failure with diagnostics.
+  For other conventions, map only known test failures to 1. Other exits
+  invalidate the run. A reviewer checks the cause and coverage before the
+  implementing worker gets the frozen tests. A check may
   run a test file that does not exist yet (`python3 -m unittest test_feature.py`),
   so say in the `scope` what that file must cover. Choose `false` for a small,
   low-risk change whose existing tests or goal checks already pin the behavior,
@@ -59,9 +62,9 @@ They are the definition of done for the whole task, so derive them from the
 `acceptance_criteria`: every criterion should be covered by at least one goal
 check, and goal checks should exercise the combined behavior, not repeat a
 single outcome's check. Name the cases a too-eager or too-narrow solution would
-get wrong, not only the main behavior. At least one goal check must fail on the
-current code; the plan is refused otherwise, because a goal that already passes
-its checks cannot show the work was done.
+get wrong. Run the checks on the current code. At least one must fail for
+a reason the requested change would fix. A runner that cannot start,
+times out or dies from a signal invalidates the baseline.
 
 ## Replanning
 

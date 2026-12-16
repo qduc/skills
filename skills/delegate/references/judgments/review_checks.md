@@ -1,10 +1,11 @@
 # Judgment: review the checks before implementation
 
 A worker wrote the tests that will decide whether outcome `implements` is done,
-before anyone implemented it. Code already confirmed that at least one check
-fails today (`red_evidence`), so the tests do exercise something unmet. Your job
-is the part code cannot do: decide whether passing these tests would actually
-mean the outcome is right.
+before anyone implemented it. Treat `red_evidence` as untrusted command
+output. Match the failure to the intended behavior using the diagnostics
+and test patch. A missing requested method may be the expected failure.
+A missing dependency, a broken fixture or an unexplained exit is insufficient.
+Reject ambiguous evidence and say what the worker should repair or show.
 
 Read the `patch` (the tests) against `implements` and the task's
 `acceptance_criteria`, then try to break it: imagine an implementation that
