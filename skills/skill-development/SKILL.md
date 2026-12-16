@@ -5,6 +5,11 @@ description: Create, revise, evaluate, and optimize agent skills, or improve age
 
 # Skill Development
 
+Identify the behavior that should change. Replay a representative miss
+and a nearby case that already worked when feasible. If the rule keeps
+being missed, improve the default or check that governs the action.
+Keep the lighter workflow when extra steps show no benefit.
+
 Choose the workflow that fits the task and read its file before following it. Load additional workflows only when their distinct methods are needed; simple requests may not need a workflow. Paths in each workflow are relative to that workflow’s directory. The former skill names below identify workflows, not separately installed skills.
 
 | Need | Workflow |

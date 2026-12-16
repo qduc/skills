@@ -5,6 +5,10 @@ description: Investigate engineering systems, diagnose failures, implement chang
 
 # Engineering
 
+Start at the boundary the user relies on. For a CLI fix, run the actual
+candidate command and check its effects. If a test passes against the
+wrong build, correct the test target before changing the product.
+
 Choose the workflow that fits the task and read its file before following it. Load additional workflows only when their distinct methods are needed; simple requests may not need a workflow. Paths in each workflow are relative to that workflow’s directory. The former skill names below identify workflows, not separately installed skills.
 
 | Need | Workflow |

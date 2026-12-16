@@ -64,7 +64,13 @@ def run(argv, cwd, timeout, *, new_session=True):
         # check. This works on Python 3.10 without preexec_fn's thread hazards
         # or a race between parent setpgid() and child exec().
         argv = [sys.executable, '-c',
-                'import os,sys; os.setpgrp(); os.execvp(sys.argv[1], sys.argv[1:])', *argv]
+                'import os, sys\n'
+                'try:\n'
+                '    os.setpgrp()\n'
+                '    os.execvp(sys.argv[1], sys.argv[1:])\n'
+                'except OSError as error:\n'
+                '    print(error, file=sys.stderr)\n'
+                '    sys.exit(127)', *argv]
     with tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
         process = subprocess.Popen(argv, cwd=cwd, stdin=subprocess.DEVNULL,
                                    stdout=stdout, stderr=stderr, start_new_session=new_session)

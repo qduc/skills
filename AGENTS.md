@@ -1,5 +1,8 @@
 # Working in this repository
 
+Follow the [global principle](global/AGENTS.md) when working here. Read it
+before editing. The instructions below apply only to maintaining this repo.
+
 This repository holds agent skills under `skills/<name>/`. See
 [README.md](README.md) for layout and setup.
 

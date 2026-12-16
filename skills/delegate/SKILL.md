@@ -102,6 +102,11 @@ coord.py start --repo <git root> --goal "<desired outcome>" \
   `unknown_grace_seconds` (120), and `checks_first` (`auto`: the plan decides per
   outcome; `true` or `false` forces it for every outcome).
 
+When writing tests first, use commands that return 0 for a pass and 1
+for a test failure. Other exits invalidate the run. Before accepting the
+tests, verify that the failure exposes the requested behavior. A broken
+fixture can also exit 1.
+
 The runtime asks for a harness/model recommendation, then records and applies
 the selected configured pool automatically. Tell the user which routes were
 selected and why; do not pause for model-selection confirmation. Honor explicit

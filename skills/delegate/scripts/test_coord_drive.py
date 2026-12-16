@@ -452,7 +452,8 @@ class DriverTests(unittest.TestCase):
         self.assertEqual([s.split(':')[0] for s in subjects], ['coord(mul)', 'coord(mul-checks)'])
         review = self.judged('review_checks')[0]
         self.assertEqual(review['implements']['id'], 'mul')
-        self.assertIn('fails (good', review['red_evidence'])
+        self.assertIn('mul-tests', review['red_evidence'])
+        self.assertIn("has no attribute 'mul'", review['red_evidence'])
         self.assertIn('test_mul.py', review['patch'])
         self.assertEqual(len(self.judged('inspect')), 1)  # the implementation still gets its own inspection
         self.assertIn('test_mul.py', self.prompts('multiplication')[0])  # the implementer is told its checks
@@ -582,6 +583,17 @@ class DriverTests(unittest.TestCase):
         with self.assertRaisesRegex(tasks.StateError, 'patch'):
             drive.files_in_patch(patch)
 
+    def test_unlaunchable_goal_check_cannot_validate_a_plan(self):
+        missing = {'id': 'missing', 'argv': [str(self.repo / 'absent-runner')]}
+        item = outcome('mul', 'Add multiplication to calc', [MUL_CHECK])
+        self.scenario({'multiplication': [{'files': {'calc.py': MUL}}]},
+                      decompose=[plan(item, goal_checks=[missing]), plan(item)])
+        self.start()
+        self.select()
+        self.assert_done_on_branch(self.run_until(), MUL)
+        request = next(r for r in drive.load_drive(self.task)['requests'].values() if r['kind'] == 'decompose')
+        self.assertIn('missing', request['errors'][0])
+
     def test_plan_with_no_failing_goal_check_is_refused(self):
         already_green = plan(outcome('mul', 'Add multiplication to calc', [MUL_CHECK]), goal_checks=[SUITE])
         self.scenario({'multiplication': [{'files': {'calc.py': MUL}}]},
@@ -601,6 +613,20 @@ class DriverTests(unittest.TestCase):
 
 class RedProcessTests(unittest.TestCase):
     """Exercise the actual _red command behind the outer verification boundary."""
+
+    def test_invalid_run_cannot_supply_red_evidence(self):
+        with tempfile.TemporaryDirectory() as root:
+            for invalid in ({'id': 'missing', 'argv': [str(Path(root) / 'absent-runner')]},
+                            check('usage-error', 'raise SystemExit(2)'),
+                            check('no-tests', 'raise SystemExit(5)'),
+                            check('timeout', 'import time; time.sleep(5)')):
+                with self.subTest(check=invalid['id']):
+                    self.assertNotEqual(drive.red([invalid], root, timeout=0.3), 0)
+
+    def test_one_failure_does_not_hide_a_broken_runner(self):
+        with tempfile.TemporaryDirectory() as root:
+            checks = [check('assertion', 'assert False'), check('bad-setup', 'raise SystemExit(2)')]
+            self.assertNotEqual(drive.red(checks, root), 0)
 
     def exercise_nested_check(self, *, timeout, leader_exits=False, inner_timeout=None):
         import signal
@@ -623,7 +649,7 @@ class RedProcessTests(unittest.TestCase):
                 if inner_timeout is None:
                     evidence = outcomes.run_checks([spec], root, timeout)
                 else:
-                    self.assertEqual(drive.red([check('inner-timeout', parent)], root, inner_timeout), 0)
+                    self.assertNotEqual(drive.red([check('inner-timeout', parent)], root, inner_timeout), 0)
                     evidence = [{'exit_code': None}]
                 self.assertTrue(identities.exists(), 'grandchild must start to test settlement')
                 if leader_exits:

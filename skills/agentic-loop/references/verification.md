@@ -18,6 +18,11 @@ and a correct artifact from its successful delivery. Check the outcome at the
 boundary relevant to the user. A mock can establish local behavior but cannot
 establish that a live integration works.
 
+If a check times out, targets the wrong build or never reaches its
+assertion, the behavior remains UNCERTAIN. Repair the check within scope
+and retry, or use another observation. A timeout can itself be a FAIL
+when the criterion is an explicit deadline and the right action ran.
+
 ## Choose sufficient checks
 
 Scale depth to impact, uncertainty, and reversibility. Use the smallest set of
@@ -37,22 +42,15 @@ from the unmet task outcome.
 
 ## When no check exists
 
-If a criterion can only be judged by reading output and deciding it looks
-right, the loop cannot hill-climb: every iteration needs a human or a fresh
-guess. Before making the change, build the smallest check that can FAIL on
-the criterion (an oracle script, an invariant test, a fixture with a known
-answer, a replayable browser journey) and confirm it fails or discriminates
-on the current state. Prefer an invariant over an expected snapshot: "the
-journal balances" outlives "the output equals this file".
+Use direct observation when it settles the criterion. State what you saw
+and any limits. For repeated comparisons or a costly failure, make the
+smallest reusable check that could catch the mistake. Try it on a known
+bad case before relying on it. Prefer a stable property such as a balanced
+journal over a snapshot of every line.
 
-Keep the check where the next run will find it: the repository's test suite
-or scripts, or the governing skill's `scripts/`. A check written inline and
-discarded is re-derived differently next time, and its verdicts are not
-comparable across runs.
-
-Skip this only when direct inspection is genuinely sufficient (a trivial,
-reversible edit) or building the check costs more than the risk it covers;
-say so in the evidence instead of implying the criterion was checked.
+Keep a reusable check with the repository or skill that will run it again.
+If verification would cost more than the risk warrants, explain what
+remains uncertain.
 
 ## Deterministic work belongs in tools
 

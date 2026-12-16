@@ -4,6 +4,18 @@ These are agent skills: procedures an agent can follow for a particular kind of 
 
 There is no installer. A skill is a directory under `skills/<name>/` with a `SKILL.md` file. Read that file. The `name` and `description` in the frontmatter say when the skill applies. The rest of the file is the procedure. A skill may also keep notes, scripts, or other files next to `SKILL.md`. Use those only when the procedure tells you to.
 
+## One principle across projects
+
+[global/AGENTS.md](global/AGENTS.md) contains the portable instruction to let
+reality correct the agent. It applies even when no skill is selected.
+To enable it across projects, merge its contents into your agent's global
+instructions (for Codex, `~/.codex/AGENTS.md`). Preserve existing settings.
+Linking the skills directory alone does not load global instructions.
+
+The root [AGENTS.md](AGENTS.md) is for maintaining this repository.
+Skills keep their domain-specific checks alongside the work so they can
+be used independently.
+
 ## Optional personal profiles
 
 [Personal coordinator profiles and new-host setup](profiles/README.md) are explicit

@@ -701,8 +701,9 @@ def expand(drive, entries):
                           f"{entry['objective']} Do not implement the behavior itself."),
             'rationale': ('Tests are written and reviewed before implementation so missing cases are caught '
                           'while they are cheap to add. ' + entry['rationale']),
-            'scope': ('Test files and test fixtures only; no production code. These checks must fail until the '
-                      'outcome is implemented: ' + '; '.join(shlex.join(c['argv']) for c in entry['checks'])),
+            'scope': ('Test files and fixtures only. At least one check must fail because the requested '
+                      'behavior is missing. Show the cause in the test output. Run these checks: '
+                      + '; '.join(shlex.join(c['argv']) for c in entry['checks'])),
             'authority': entry['authority'] + ' Limited to tests and fixtures.',
             'needs': list(entry['needs']), 'checks': [red_check(entry['checks'])]})
         expanded.append(dict(entry, needs=list(entry['needs']) + [checks_id]))
@@ -714,6 +715,11 @@ def apply_plan(task_dir, drive, request, replan):
     value = request['answer']
     try:
         baseline = outcomes.run_checks(value['goal_checks'], drive['integration'], limit(drive, 'check_timeout'))
+        for check in baseline:
+            code = check['exit_code']
+            if code is None or code < 0 or code in (126, 127):
+                raise DriveError(f"Goal check {check['id']} could not run reliably (exit {code}). "
+                                 f"Fix the check and retry. {tail(check['stderr'], 400)}")
         if all(check['exit_code'] == 0 for check in baseline):
             raise DriveError('every goal check already passes on the current code, so none of them can show '
                              'whether the work was done; include at least one check that fails until the goal is met')
@@ -1065,20 +1071,30 @@ def frozen_tests_touched(state, drive, oid, report):
 
 
 def red(checks, cwd, timeout=600):
-    """Exit 0 only while at least one check fails: tests that already pass prove nothing new."""
-    failing = []
+    """Only an ordinary test failure can go to review. The judge checks its cause."""
+    failed = False
     for check in checks:
         try:
-            code, _, _ = coord_process.run(check['argv'], cwd, timeout, new_session=False)
-        except (subprocess.TimeoutExpired, OSError):
-            code = None
-        state = 'fails (good: it needs the implementation)' if code != 0 else 'passes already (guards regressions only)'
-        print(f"{check['id']}: {state}")
-        if code != 0:
-            failing.append(check['id'])
-    if not failing:
+            code, stdout, stderr = coord_process.run(check['argv'], cwd, timeout, new_session=False)
+        except subprocess.TimeoutExpired:
+            print(f"{check['id']}: timed out after {timeout}s", file=sys.stderr)
+            return 2
+        except OSError as error:
+            print(f"{check['id']}: unable to run check: {error}", file=sys.stderr)
+            return 2
+        if code == 0:
+            print(f"{check['id']}: passes already")
+            continue
+        detail = tail(stdout.strip(), 500) + '\n' + tail(stderr.strip(), 500)
+        if code != 1:
+            print(f"{check['id']}: unexpected exit {code}. Check the runner and test discovery.\n"
+                  f"{detail.strip()}", file=sys.stderr)
+            return 2
+        failed = True
+        print(f"{check['id']}: exit 1, verify the cause.\n{detail.strip()}")
+    if not failed:
         print('Every check passes before any implementation, so none of them can show the work was done.')
-    return 0 if failing else 1
+    return 0 if failed else 1
 
 
 def apply_inspection(task_dir, drive, state, oid, request):

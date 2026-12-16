@@ -5,6 +5,10 @@ description: Decide, review or improve the experience and interface of a product
 
 # Design
 
+Name the decision the user needs to make. Try it with realistic content
+and follow the result into the next action. Revise the design if a
+plausible choice produces a surprise the interface could have prevented.
+
 Choose the workflow that fits the task and read its file before following it. Load additional workflows only when their distinct methods are needed; simple requests may not need a workflow. Paths in each workflow are relative to that workflow’s directory. The former skill names below identify workflows, not separately installed skills.
 
 | Need | Workflow |
