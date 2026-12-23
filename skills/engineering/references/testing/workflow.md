@@ -11,11 +11,13 @@
 | Risk or question | Useful evidence |
 | --- | --- |
 | Logic, boundaries, transformations | Focused unit tests with independently chosen examples |
+| Pure transformations, combinatorial inputs, or non-trivial invariants | Property-based tests (e.g., `fast-check`) asserting rules that must hold for any input—roundtrips, ordering, conservation—across generated cases |
+| High-cost invariants (payments, auth, concurrency, distributed protocols) | Formal specification or model checking (e.g., TLA+, Lean), or strong property tests where happy-path examples are insufficient |
 | Wiring, serialization, persistence, migrations | Component or integration tests across the affected real boundary |
 | Critical journey or browser-specific behavior | A small end-to-end test of the relevant observable journey |
 | Third-party protocol compatibility | Contract checks or controlled integration evidence, with environment limits stated |
 
-   Include the normal path and meaningful boundary, rejection, recovery, or regression cases according to impact. Broaden only for a concrete remaining risk or required gate. Do not mandate TDD, exhaustive suites, coverage percentages, or tests that merely mirror implementation. For trivial reversible edits, use an existing relevant check or direct inspection when sufficient; explain any remaining behavior gap. Preserve required host and repository checks (a repository rule against permanent unit tests overrides the table).
+   Include the normal path and meaningful boundary, rejection, recovery, or regression cases according to impact. Reach for property tests or formal specs when the space of possible bugs outgrows hand-written examples—especially when AI agents write the code, since a rule is a stronger target than example tests that can miss subtle invariant violations. Skip them for simple CRUD, UI glue, one-off or throwaway scripts, and obvious invariants already covered by a few well-chosen examples. Broaden only for a concrete remaining risk or required gate. Do not mandate TDD, property tests, formal proofs, exhaustive suites, coverage percentages, or tests that merely mirror implementation. For trivial reversible edits, use an existing relevant check or direct inspection when sufficient; explain any remaining behavior gap. Preserve required host and repository checks (a repository rule against permanent unit tests overrides the table).
 
 3. **Isolate execution.** Load [isolation-and-run-checklist.md](references/isolation-and-run-checklist.md) and complete its Isolation section.
 
