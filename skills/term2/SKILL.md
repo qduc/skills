@@ -1,186 +1,200 @@
 ---
 name: term2
-description: Run, configure, and orchestrate term2 instances for interactive coding sessions or non-interactive CLI tasks. Use when launching term2 in hc (herdr-core) terminals or multiplexers (herdr, tmux), running non-interactive batch tasks via term2, configuring providers (OpenRouter, Codex, OpenAI), or querying term2 CLI flags and settings.
-compatibility: Requires term2 binary on PATH or node dist/cli.js in repository root.
+description: Run, configure, and orchestrate term2 instances for interactive coding sessions or non-interactive CLI tasks. Use when launching term2 in hc (herdr-core) terminals or multiplexers (herdr, tmux), running non-interactive batch tasks via term2, configuring providers (OpenRouter, Codex, OpenAI, Grok, or custom endpoints), using the daemon/web/ACP interfaces, or querying term2 CLI flags and settings.
+compatibility: Requires Node.js 24+, the term2 and term2-web binaries on PATH, or the corresponding dist entrypoint in a built repository checkout.
 ---
 
 # term2
 
-`term2` is a terminal-based AI coding assistant. It supports interactive React (Ink) TUI sessions, headless non-interactive execution, JSON event streaming, lite sessions, remote SSH sessions, model discovery, and browser-based OAuth login.
+`term2` is a terminal and browser AI coding assistant with a React (Ink) TUI, one-shot headless runs, NDJSON output, SSH workspaces, a shared local daemon, ACP, and a packaged web UI. The npm bins are `term2` → `dist/cli.js` and `term2-web` → `dist/web.js`; the main CLI implementation starts at `src/app/cli.ts`.
 
-## Invocation Modes
+## Invocation modes
 
-### 1. Non-Interactive / Scripted (Recommended for Agents)
-When given one or more prompt arguments, `term2` runs headless and exits on completion:
+### Interactive TUI
+
+With no prompt, `term2` opens the interactive TUI and requires interactive stdin/stdout. To submit a positional prompt as the TUI's first input while keeping the session steerable, use `-i`/`--interactive`:
 
 ```bash
-# Basic query (read-only tools by default)
-term2 "explain this function"
-
-# Allow tools (file edits, shell execution) without interactive prompts
-term2 --auto-approve "run tests and fix any lint errors"
-
-# Structured NDJSON event stream on stdout (silent stderr)
-term2 --json -q "summarize recent git commits"
-
-# Stream reasoning tokens to stderr
-term2 --show-reasoning "design an architecture plan"
-
-# Suppress non-error diagnostics on stderr
-term2 --quiet "generate json payload"
-
-# Run with minimal context (headless conversations are still persisted)
-term2 --lite "summarize this repository"
+term2
+term2 -p codex -m gpt-5.4
+term2 -i "inspect the failing test"
 ```
-
-### 2. Interactive TUI (Multiplexer Panes Only)
-Running `term2` with **no prompt** launches the interactive full-screen Ink TUI.
 
 > [!CAUTION]
-> Never run bare `term2` directly inside an agent tool-execution subshell. It will block waiting for interactive TTY input. Always launch interactive sessions inside an hc terminal or a multiplexer pane.
+> Never run bare `term2` inside an agent tool-execution subshell: it waits for TTY input. Use an hc terminal or multiplexer pane for interactive sessions.
+
+### Headless / scripted
+
+Without `--interactive`, one or more positional prompt arguments select a one-shot headless run. It does not read stdin for steering and exits after the run:
 
 ```bash
-# Interactive launch with specific model and provider
-term2 -p codex -m gpt-5.6-luna
+term2 "explain this function"
+term2 --auto-approve "run tests and fix any lint errors"  # reviewer may still refuse
+term2 --json -q "summarize recent git commits"
+term2 --show-reasoning "design an architecture plan"
 ```
 
-### 3. Session Resumption
-Without a follow-up prompt, resume opens the interactive TUI. To continue a saved
-conversation headlessly, put its ID first and the follow-up prompt after it:
+Headless runs never ask a person for approval. By default, only work admitted without approval runs; tool approvals that would wait for a person are refused, and questions have no headless answer. `--auto-approve` changes an `off` approval policy to `auto` unless `--approval-mode` was explicit. It delegates to the approval reviewer; it is **not** blanket permission for every tool. The accepted policies are `off`, `auto`, `unattended`, and `always`. Even under `always`, questions, explicit-user decisions, Docker-host-control restrictions, hooks, Term2 settings, and git hooks/config remain protected. See the safety notes in `term2 --help` before using `always`.
+
+Output controls:
+
+- `--json` emits NDJSON events on stdout, including run errors and a final `run_summary`/`completed` sequence. Daemon and other diagnostics can still use stderr.
+- `-q`/`--quiet` suppresses non-error diagnostics on stderr in headless mode.
+- `--show-reasoning` streams reasoning deltas to stderr in plain headless output.
+- Exit status is 0 for completion, 2 for context/budget pauses or blocked turns, and 1 for other failures or cancellation without a signal.
+
+### Session resumption
+
+Without a follow-up prompt, resume opens the TUI. A follow-up prompt makes resume headless:
 
 ```bash
-term2 --resume                         # Interactive: last conversation in current project
-term2 --resume <session-id>            # Interactive: specific conversation
-term2 --resume <id> --fork             # Interactive: fork into a fresh session
-term2 --resume ls                      # List recent conversations
-term2 --resume <id> "Continue the task" # Headless: append a follow-up to the same session
-term2 --resume <id> --fork --json "Try another approach" # Headless fork, NDJSON output
+term2 --resume                         # TUI: latest conversation in this workspace
+term2 --resume <session-id>            # TUI: specific conversation
+term2 --resume <id> --fork             # TUI: fork into a fresh conversation
+term2 --resume ls                      # List recent conversations (alias: list)
+term2 --resume <id> "Continue the task" # Headless: append to the same conversation
+term2 --resume last "Continue the task" # Headless: append to the latest conversation
+term2 --resume <id> --fork --json "Try another approach"
 ```
 
-Headless resume restores saved user/assistant history and session identity, then
-appends the new turn to the same conversation. `--fork` uses a new ID and leaves
-the source conversation unchanged. Saved reasoning effort and fork/rollover
-metadata are retained; explicit CLI overrides still apply. Tool execution still
-requires `--auto-approve` for each headless invocation. Run from the conversation's
-project directory; a missing conversation fails rather than starting a new one.
-`--resume ls` does not accept a follow-up prompt.
+Use `last`, the bare UUID printed by the list command, or its `conv_<uuid>` form. Because `--resume`'s optional value consumes the next token, pass `--resume last "follow-up"` when continuing the latest conversation headlessly (`--resume "follow-up"` treats the prompt as an ID). Run locally from the conversation's project directory; SSH conversations also require the matching endpoint and remote root. A missing or foreign conversation fails instead of creating a replacement. `--fork` copies the conversation to a new ID and leaves the source unchanged. Saved model, profile, reasoning, goal, and rollover history are restored; explicit CLI selection flags override the restored selection for the launch without rewriting global `settings.json`. `--resume ls` accepts neither a prompt nor `--fork`.
 
-If an older installed CLI rejects the extra prompt with “--resume accepts at most
-one conversation id,” update to a build containing headless resume support.
+## Flags and subcommands
 
----
+The main parser is `src/app/cli-args.ts`; dispatch is in `src/app/cli.ts`.
 
-## Providers & Model Slugs
+### Session flags
 
-Override defaults with `-p, --provider <provider>` and `-m, --model <model>`. The model accepts a pattern or ID in `provider/id` form and can include an optional `:<thinking>` suffix; `--list-models [search]` lists available models grouped by provider.
+- Selection: `-m/--model`, `-p/--provider`, `-r/--reasoning`, `--goal <text>`, and `--goal-criteria <text>` (requires `--goal`; each goal field is limited to 2,000 characters).
+- Compatibility profiles: `-l/--lite` and hidden `--profile bare|standard|full|lite` select **Bare**. Lite is not a separate minimal-context or disposable-storage mode. Dropped Plan/Pair/Mentor/Orchestrator workflows are not available as explicit CLI profiles.
+- Approval: `--auto-approve`, `--approval-mode <mode>`, and `--show-review`.
+- Remote/control: `--ssh <host-or-user@host>`, `--remote-dir <path>`, `--ssh-port <port>`, `--control-socket[=<name>]`, and `--discord-input`.
+- Discovery/auth: `--list-models [search]`, `--refresh` (only with `--list-models`), `--grok-login`, and `--codex-login`.
+- Sessions/host: `-R/--resume [conversation-id|last|ls]`, `--fork`, and global `--in-process`.
+- Informational: `-h/--help` and `-v/--version`.
+
+`--provider` requires `--model`; provider-only selection is rejected. A bare `-m`/`--model` opens the model picker only in an eligible interactive TTY session. In headless mode it is a no-op; ambiguous model patterns choose the highest-ranked match with a warning, while an unmatched pattern fails.
+
+### Subcommands
+
+Subcommands must be the first argument (apart from the globally stripped `--in-process` flag):
+
+| Command | Current behavior |
+| --- | --- |
+| `term2 serve` | Runs the lower-level web gateway. Requires `--local-owner <userId>` and at least one `--bff-key <kid>=<pem>` or `--pairing`. Defaults to a Unix socket and read-only workspace grants. |
+| `term2 acp` | Serves ACP over stdio. Accepts only `--provider`, `--model`, and `--effort`; starts in Ask mode with the sandbox required and rejects `--auto-approve`. Use an exact model ID or `<provider>/<model>` for non-interactive resolution. |
+| `term2 daemon [start\|status\|stop]` | Manages the per-user daemon. Supports `--socket`, `--state-dir`, `--force`, `--idle-exit-ms`, and `--foreground`. Manual `start` runs in the foreground. |
+| `term2 control ...` | Drives an interactive control socket: `list [--status]`, `status`, `get`, `submit`, `steer`, `interrupt`, and `wait-turn`. Requires an absolute `XDG_RUNTIME_DIR`; submit/steer text comes from stdin. |
+| `term2 discord ...` | Runs the explicitly opted-in Discord bridge. Use `term2 discord --help` for config and `--save-token` enrollment. |
+| `term2 sandbox-network ...` | Manages current-project approvals: `allow\|revoke <host> <port>` or `listen <allow\|revoke>`. |
+| `term2 doctor antigravity\|claude [--no-live]` | Checks an external agent installation, containment, login, and optionally live network behavior. |
+
+The packaged web build also recognizes first-argument `--server`, `--login-connect`, and `--logout-connect`; these are not normal session flags.
+
+## Providers, models, and reasoning
+
+Built-in LLM provider IDs are `openai`, `openrouter`, `codex`, and `grok`. Other adapters are configured as custom connections in `settings.json` under `providers[]`: `openai`, `openai-compatible`, `llama.cpp`, `anthropic`, `google`, or `opencode`. Thus `opencode` is a custom provider **type**, not a built-in provider ID; its configured connection ID is what `-p` accepts. Web-search providers (`exa`, `tavily`, `firecrawl`, `searxng`) use a separate registry, not main-model `-p` selection. Prefer `/providers` in the TUI or the web provider settings over hand-editing credentials.
+
+Override defaults with `-p, --provider <provider>` and `-m, --model <model>`. The model can be a catalog pattern or ID, optionally prefixed by a known provider as `provider/id`, and may end in a recognized `:<effort>` suffix (unrecognized suffixes such as `:batch` remain part of the model ID). An explicit `-r` wins over the suffix. Use provider-discovery rather than guessing IDs:
+
+```bash
+term2 --list-models
+term2 --list-models gpt-5
+term2 --list-models --refresh
+```
 
 ### OpenRouter approval gate
 
 Choose a non-OpenRouter provider by default. Use the `openrouter` provider only after the user explicitly approves OpenRouter for that invocation. A request for a model or model family—even one available through OpenRouter—is not provider approval; ask before selecting `-p openrouter`.
 
-| Provider (`-p`) | Model Slug Format (`-m`) | Examples |
-|---|---|---|
-| `openrouter` | **Must include vendor prefix** (`author/slug`) | `deepseek/deepseek-v4-flash`, `z-ai/glm-5.3-flash`, `qwen/qwen3.7-flash` |
-| `codex` | Standard bare slug | `gpt-5.6-sol`, `gpt-5.6-luna`, `gpt-5.4` |
-| `openai` | Standard bare slug | `gpt-4o`, `gpt-4o-mini`, `o3-mini` |
-| `opencode` | Bare or contributor slug | `muse-spark-1.2-contributor` |
-| Custom OpenAI | Matches custom provider ID from settings | Custom provider names configured in `settings.json` |
+OpenRouter model IDs use the provider's native `vendor/slug` form. Select or copy the exact ID from `--list-models`; do not assume a bare model slug is valid.
 
-### Reasoning Effort (`-r, --reasoning`)
-Values: `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `default`.
-```bash
-term2 -p codex -m gpt-5.6-sol -r medium
-term2 --list-models gpt-5
+### Reasoning effort
+
+`-r/--reasoning` accepts exactly:
+
+```text
+default, none, minimal, low, medium, high, xhigh
 ```
 
-### Remote SSH sessions
+For example: `term2 -p codex -m gpt-5.4 -r medium`.
 
-Run a session against a remote host. Non-lite SSH sessions require the remote working directory; the SSH port defaults to 22.
+## Daemon, web, and SSH behavior
+
+### Shared daemon
+
+On supported platforms, local TUI, headless, `serve`, web, and ACP launches use a per-user daemon by default. The first launch auto-starts it; an auto-started daemon exits after 10 idle minutes, while one started manually stays up until stopped (unless given an idle timeout). Native Windows does not use this Unix-socket daemon.
+
+```bash
+term2 daemon status
+term2 daemon stop          # graceful; add --force for immediate shutdown
+term2 --in-process "one-shot without the daemon"
+```
+
+`--in-process`, `TERM2_IN_PROCESS=1`, or `TERM2_DAEMON_MODE=0` selects the in-process host. SSH, over-long Unix socket paths, custom `serve --issuer/--audience`, and ACP v1 clients have their own in-process fallback rules.
+
+A running daemon keeps its startup environment. Provider credentials/endpoints, proxy/TLS settings, and the settings directory are checked at attach; a mismatch is refused rather than silently changing the daemon. **`PATH`, `TERM`, terminal multiplexer variables, and temp-directory variables are not compared.** If the daemon's shell or executable environment is unsuitable, use the matching environment, stop it, or launch with `--in-process`.
+
+### Browser interfaces
+
+`term2-web` starts the packaged Next.js UI and its private gateway, normally at `http://127.0.0.1:3000`. Read-write folder access is allowed by default; pass `--read-only` to forbid it. `--port` overrides the port. For trusted-LAN use, `term2-web --lan [IPv4]` enables HTTPS and device pairing; `--no-tls` disables encryption and `--no-auth` grants owner access to anyone who can reach the listener—treat the latter as unsafe on an untrusted network.
+
+`term2 --server` is the separate Term2 Connect personal-remote UI. First-time remote access requires an explicit interactive opt-in and account confirmation. Manage its optional persistent service with `term2 --server install|status|stop|uninstall`; disconnect locally with `term2 --logout-connect`.
+
+`term2 serve` is the lower-level gateway used by these launchers, not a synonym for either browser command. Its default transport is `<state-dir>/gateway.sock`; network mode requires `--listen <host:port> --tls-cert <pem> --tls-key <pem>`, loopback unless `--allow-remote` is explicit. Unlike `term2-web`, it is read-only unless `--allow-write` is passed.
+
+### SSH workspaces
 
 ```bash
 term2 --ssh user@host --remote-dir /path/to/project
-term2 --ssh user@host --remote-dir /path/to/project --ssh-port 2222
+term2 --ssh host-alias --remote-dir /path/to/project --ssh-port 2222
+term2 --ssh user@host --lite "summarize the remote home directory"
 ```
 
-### Authentication and diagnostics
+`--remote-dir` is required except with `--lite`; lite SSH without a directory uses the remote login home. The target may be a host, `user@host`, or an alias from `~/.ssh/config`. The simple resolver reads `Host`, `HostName`, `User`, `Port`, and `IdentityFile`; precedence is explicit CLI port, config port, then 22. Relative remote directories resolve against the remote login directory, never the local cwd. SSH launches run in-process and are not filesystem-isolated: selecting the SSH target authorizes unconfined shell execution on that remote workspace.
 
-Authentication commands open a browser for OAuth login and exit afterward:
+Authentication commands such as `--grok-login` and `--codex-login` perform browser/OAuth setup and exit; they do not start a conversation.
 
-```bash
-term2 --grok-login
-term2 --codex-login
-```
+## Settings and storage
 
-Inspect the installed CLI without starting a session:
+Default paths (XDG environment variables replace the shown Linux roots):
 
-```bash
-term2 --version
-term2 --help
-```
+| Purpose | Linux | macOS | Windows |
+| --- | --- | --- | --- |
+| Settings | `~/.local/state/term2-nodejs/settings.json` | `~/Library/Logs/term2-nodejs/settings.json` | `%LOCALAPPDATA%\term2-nodejs\Log\settings.json` |
+| Native conversations | `~/.local/share/term2-nodejs/conversations-next/` | `~/Library/Application Support/term2-nodejs/conversations-next/` | `%LOCALAPPDATA%\term2-nodejs\Data\conversations-next\` |
+| Logs | `~/.local/state/term2-nodejs/logs/` | `~/Library/Logs/term2-nodejs/logs/` | `%LOCALAPPDATA%\term2-nodejs\Log\logs\` |
 
----
+`TERM2_CONVERSATIONS_DIR` selects a different native conversation store. The legacy `conversations` directory is read-only and refused; do not point the CLI at it. `TERM2_SETTINGS_DIR` overrides the daemon's settings directory. Codex/Grok credential files and Connect registration use `TERM2_CONFIG_DIR` or the platform config directory instead—`TERM2_CONFIG_DIR` does not relocate `settings.json`.
+
+CLI model/provider/reasoning/profile/output flags are launch-scoped and do not mutate `settings.json`. Interactive settings changes made deliberately through the TUI or web UI can persist separately.
 
 ## Running term2 in hc (herdr-core)
 
-Start interactive term2 workers in hc terminals with the supervise-panes helper,
-which handles the traps below and returns the terminal's address:
+Start interactive term2 workers in hc terminals with the supervise-panes helper, which handles terminal lifecycle and returns the terminal's address:
 
 ```bash
 python3 <supervise-panes>/scripts/hc_term2.py --name luna1 --cwd "$PWD" \
-  --provider codex --model gpt-6-luna --effort medium --brief /abs/brief.md
+  --provider codex --model <model> --effort medium --brief /abs/brief.md
 ```
 
-What it works around, if you launch by hand:
+When launching by hand:
 
-- **No prompt on the command line**: that runs term2 headless (see Gotchas).
-  Launch the TUI, `hc wait <t>` until idle, then `hc send <t> "<message>"`.
-- **Daemon launch environment**: the term2 daemon refuses clients whose
-  `PATH`, `TERM` and similar variables differ from its own (`handshake failed
-  (forbidden): ... different launch environment`). The hc core's environment
-  differs from the user's shell, so launch through the login shell
-  (`hc run --bg --name t -- "$SHELL" -lic 'exec term2 ...'`) or add `--in-process`.
-- **Absolute paths**: the hc core's `PATH` may not contain `term2` at all.
-- **First message**: `term2 -i "<prompt>"` (v2.3.0-dev+b6f4088 and later)
-  starts the TUI and submits the prompt once as its first message; the session
-  stays steerable. Older builds needed an idle wait, `hc keys <t> ctrl+u` to
-  clear a stray `\` left by a late terminal probe reply (fixed in term2 #543),
-  then `hc send`.
+- With no prompt, term2 opens the TUI. Wait until idle, then use `hc send <t> "<message>"`. Alternatively, launch with `-i "<prompt>"` to submit the first message while keeping the session steerable.
+- A positional prompt without `-i` is headless; do not expect terminal input to steer it.
+- Use an absolute path to the installed bin or built `dist/cli.js` if the hc environment's `PATH` is unreliable. The daemon retains its startup `PATH`; use `--in-process` when its shell or tool environment differs from the current shell.
+- `PATH`/`TERM` differences alone do not cause the current daemon handshake refusal. Provider credential/endpoint, proxy, and settings-directory mismatches do; match those or use `--in-process`.
 
-hc reports term2's status (`hc get <t>` → `status: {app: term2, state: idle}`),
-so `hc wait <t>` and `hc wait --children any` follow its turns. Read the screen
-with `hc read <t>`.
+`hc get <t>` reports term2 status, so `hc wait <t>` and `hc wait --children any` can follow turns. Read the screen with `hc read <t>`.
 
-Older herdr panes: herdr may not classify term2 panes (`agent_not_found`), so
-its `agent prompt`, `agent get` and the herdr skill's `start_term2.py` fail.
-Use `herdr pane read` and `herdr pane send-text` + `send-keys Enter`, or start
-new workers in hc.
-
----
-
-## Settings & Storage
-
-- **Linux Settings Path**: `~/.local/state/term2-nodejs/settings.json`
-- **macOS Settings Path**: `~/Library/Logs/term2-nodejs/settings.json`
-- **Conversations / Logs**: `~/.local/share/term2-nodejs/conversations/`
-
-CLI flags (`-p`, `-m`, `-r`, `-l`) override persisted settings for that invocation without mutating `settings.json`. `--quiet`, `--json`, and `--show-reasoning` affect non-interactive output; `--fork` only applies with `--resume`.
-
----
+Older herdr panes may not classify term2 (`agent_not_found`), so herdr agent commands and its term2 starter can fail. In that case use `herdr pane read` and `herdr pane send-text` plus Enter, or prefer new hc workers.
 
 ## Gotchas
 
-- **Bare invocations start TUI**: Omitting a prompt string enters the interactive TUI. For background/scripted use, always pass the prompt as an argument.
-- **A positional prompt is non-interactive and CANNOT be steered**: `term2 ... "<prompt>"` takes the non-interactive path (`source/cli.tsx` → `source/non-interactive.ts`). It never mounts Ink and never reads stdin, so **no mechanism can send it a mid-flight correction** — not `herdr pane send-text`, not `herdr agent prompt`. To change its instructions, let it finish or stop it, then launch a follow-up with `term2 --resume <id> "Updated brief"`; this is a new turn, not a mid-flight correction.
-
-  Typing into such a pane is actively harmful: the **tty line discipline echoes** the text, so it shows up in `herdr pane read` and looks delivered, while the process never receives it. The bytes then sit in the tty input buffer and **the shell runs them when the process exits** (observed: `zsh: command not found: CORRECTION`). Quotes in the message open a `>` continuation prompt.
-
-  **Verify, do not assume:** grep the run's tee'd stdout for a distinctive phrase from your message. Present in `herdr pane read` but absent from the tee log = terminal echo only. Headless runs persist conversation logs (including `--lite` runs); use `term2 --resume ls` from the same project directory to find their IDs. A transcript or a later resumed turn does not prove a mid-flight message was delivered.
-
-  **Default to interactive when running under a terminal multiplexer.** Launch the TUI (`term2 -m <model> -p <provider> -r high`), passing the first message with `-i "<prompt>"` to keep it interactive. Without `-i`, in hc send the first message after `hc wait` reports idle (see [Running term2 in hc](#running-term2-in-hc-herdr-core)). In herdr, use `herdr agent prompt` when supported, else the [Herdr verified-idle initial-input fallback](../herdr/SKILL.md#initial-input-fallback-for-an-unintegrated-tui). Reserve positional prompts for contexts with no tty, such as a shell tool or pipeline.
-- **Tool execution requires `--auto-approve`**: In non-interactive mode, tool calls are refused by default unless `--auto-approve` is passed.
-- **Lite mode is a profile choice, not disposable storage**: `--lite` selects minimal context; it does not disable headless conversation persistence or erase history restored by `--resume`.
-- **SSH requires a directory for full sessions**: Pass `--remote-dir` with `--ssh` unless using a lite session; use `--ssh-port` for non-default SSH ports.
-- **Model discovery is provider-aware**: Use `--list-models` (optionally with a search term) instead of guessing model IDs.
-- **Login flags exit after authentication**: `--grok-login` and `--codex-login` are setup commands, not conversation modes.
-- **OpenRouter requires vendor prefix**: Passing bare `deepseek-v4-flash` to OpenRouter may fail; always pass `deepseek/deepseek-v4-flash` or `z-ai/glm-5.3-flash`.
-- **Alternate screen output**: In terminal multiplexers, `term2` renders to the alternate screen. Standard scrollback reads (`recent-unwrapped`) will appear empty; read with `--source visible` instead.
+- **Prompt routing:** no prompt → TUI; positional prompt → headless; positional prompt plus `-i` → TUI with an initial message.
+- **No stdin steering in a one-shot run:** typing into its pane can produce terminal echo that looks delivered while the process never reads it; buffered input may reach the shell after exit. For steering, use an interactive `-i` session (optionally with its control socket); otherwise start a later `--resume <id> "Updated brief"` (or `--resume last "Updated brief"`) turn. Verify delivery in the run output, not just pane echo.
+- **Headless conversations persist:** `--lite` still uses the native conversation store and can be resumed. It is a profile compatibility alias, not disposable storage.
+- **Project directory matters:** fresh non-lite launches from the home or filesystem root directory are refused/guarded. Start in a project subdirectory; resume, SSH, and lite have separate guard behavior.
+- **SSH directory:** pass `--remote-dir` for full SSH sessions, or use `--lite` to select the remote home.
+- **Alternate screen:** in multiplexers, ordinary scrollback reads can be empty. Read the visible pane with the multiplexer's visible-screen option (for example, `recent-unwrapped --source visible` where supported).
+- **Discovery and login:** use `--list-models` instead of guessing IDs; login flags are setup commands and exit after authentication.
