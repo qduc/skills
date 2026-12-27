@@ -15,8 +15,11 @@ or environment. Resolve domain-specific checking methods through supplemental sk
 
 Distinguish a command exiting successfully from the intended action taking effect,
 and a correct artifact from its successful delivery. Check the outcome at the
-boundary relevant to the user. A mock can establish local behavior but cannot
-establish that a live integration works.
+boundary relevant to the user. Prefer the project's canonical verification
+command when one exists instead of cherry-picking a unit-test runner. A mock
+can establish local pure logic but cannot establish that a live integration
+works; load the `verify` skill when wrapping up boundary-crossing changes or
+auditing verification evidence.
 
 If a check times out, targets the wrong build or never reaches its
 assertion, the behavior remains UNCERTAIN. Repair the check within scope

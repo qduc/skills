@@ -7,9 +7,16 @@ There is no installer. A skill is a directory under `skills/<name>/` with a `SKI
 ## One principle across projects
 
 [global/AGENTS.md](global/AGENTS.md) contains the portable instruction to let
-reality correct the agent. It applies even when no skill is selected.
-To enable it across projects, merge its contents into your agent's global
-instructions (for Codex, `~/.codex/AGENTS.md`). Preserve existing settings.
+reality correct the agent, including the short verification and testing
+evidence contract. It applies even when no skill is selected.
+
+Keep **one** canonical instruction file rather than maintaining copies that
+drift apart across tools (`AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`,
+`.cursor/rules`). Globally, symlink each tool's instruction path (for example,
+`~/.codex/AGENTS.md` and `~/.claude/CLAUDE.md`) to your canonical file—or merge
+its contents while preserving existing settings. Per repository, keep
+`AGENTS.md` canonical and have tool-specific files point straight at it (for
+example, this repo's [CLAUDE.md](CLAUDE.md) contains `Refer to @AGENTS.md`).
 Linking the skills directory alone does not load global instructions.
 
 The root [AGENTS.md](AGENTS.md) is for maintaining this repository.
@@ -58,6 +65,7 @@ python3 -m unittest discover -s scripts -p 'test*.py'
 ## Skills
 
 - **[review](skills/review/SKILL.md)** — Routes artifact, code, module, invariant, complexity, and repository reviews, and finding triage.
+- **[verify](skills/verify/SKILL.md)** — Escalates from pure-logic unit tests to real boundary evidence, negative controls, test-diff audits, high-stakes critic passes, and CI/harness enforcement before claiming done or approving a PR.
 - **[engineering](skills/engineering/SKILL.md)** — Routes investigation, debugging, implementation, testing, profiling, and bug retrospectives.
 - **[browser](skills/browser/SKILL.md)** — Routes browser QA and Playwright CLI workflows.
 - **[design](skills/design/SKILL.md)** — Routes UI decisions to the named design principle that governs them, and product craftsmanship passes that study reference products, find friction and refine real workflows, solo or with a hive.
